@@ -1,6 +1,7 @@
 import CoreBluetooth
 import Foundation
 import os
+import Security
 
 #if canImport(CoreNFC)
 import CoreNFC
@@ -35,6 +36,30 @@ class CGMLibre2Transmitter: BluetoothTransmitter, CGMTransmitter {
 
     /// A monotonic clock is used only to detect an incomplete frame assembly timeout.
     private let frameAssemblyClock = ContinuousClock()
+
+    /// Gen2 (Speck) BLE login for the current GATT link. One per connection
+    /// attempt; closed when the link ends so a late notification from an earlier
+    /// link has nothing to act on. nil when this is not a Gen2 sensor or the
+    /// login has not started.
+    private var gen2BleLogin: Libre2Gen2BleLogin?
+
+    /// The Gen2 login handshake state, advanced as the F001 (BLELogin)
+    /// challenge/response exchange progresses.
+    private enum Gen2LoginState { case expectingChallenge, expectingReply, authenticated }
+    private var gen2LoginState: Gen2LoginState = .expectingChallenge
+
+    /// Human-readable Gen2 (Speck) status for the UI. Empty when this is not a
+    /// Gen2 sensor; otherwise describes the provisioning/login state.
+    var gen2StatusText: String {
+        guard isGen2() else { return "" }
+        if gen2LoginState == .authenticated {
+            return "Gen2: authenticated"
+        }
+        if UserDefaults.standard.libre2Gen2Provisioning != nil {
+            return "Gen2: provisioning saved, awaiting login"
+        }
+        return "Gen2: NFC enable-streaming required"
+    }
 
     /// is the transmitter oop web enabled or not
     private var webOOPEnabled: Bool
@@ -175,16 +200,25 @@ class CGMLibre2Transmitter: BluetoothTransmitter, CGMTransmitter {
     override func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         super.peripheral(peripheral, didUpdateValueFor: characteristic, error: error)
         
-        // there should be already stored a value for libreSensorUID in the userdefaults at this moment, otherwise processing is not possible
-        guard let libreSensorUID = UserDefaults.standard.libreSensorUID else {
-            trace("in peripheral didUpdateValueFor but libreSensorUID is not known, no further processing", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info)
-            
-            return
-        }
-        
         if let value = characteristic.value {
-            processValue(value: value, sensorUID: libreSensorUID)
+            // Gen2 carries the challenge/reply on F001 (BLELogin) and the 46-byte
+            // frames on F002 (CompositeRawData); Gen1 only streams F002.
+            let isLogin = characteristic.uuid == CBUUID(string: CBUUID_WriteCharacteristic_Libre2)
+            let isFrame = characteristic.uuid == CBUUID(string: CBUUID_ReceiveCharacteristic_Libre2)
             
+            if isGen2() {
+                if isLogin {
+                    processGen2LoginPart(Array(value))
+                } else if isFrame {
+                    processValueGen2(value)
+                }
+            } else {
+                guard let libreSensorUID = UserDefaults.standard.libreSensorUID else {
+                    trace("in peripheral didUpdateValueFor but libreSensorUID is not known, no further processing", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info)
+                    return
+                }
+                processValue(value: value, sensorUID: libreSensorUID)
+            }
         } else {
             trace("in peripheral didUpdateValueFor, value is nil, no further processing", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error)
         }
@@ -220,19 +254,36 @@ class CGMLibre2Transmitter: BluetoothTransmitter, CGMTransmitter {
             return
         }
 
-        UserDefaults.standard.libreActiveSensorUnlockCount += 1
+        // The security generation is derived from the type byte of the stored
+        // patch info (l2ru.md §2.3). Gen1 keeps the classic unlock payload;
+        // Gen2 (Speck) runs a challenge/response login on F001 instead.
+        let securityGeneration = LibreSensorType.securityGeneration(info: librePatchInfo)
 
-        trace("sensorid as data =  %{public}@, patchinfo = %{public}@, unlockcode = %{public}@, unlockcount = %{public}@", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info, libreSensorUID.hexEncodedString(), librePatchInfo.hexEncodedString(), UserDefaults.standard.libreActiveSensorUnlockCode.description, UserDefaults.standard.libreActiveSensorUnlockCount.description)
-        
-        let unLockPayLoad = Data(Libre2BLEUtilities.streamingUnlockPayload(sensorUID: libreSensorUID, info: librePatchInfo, enableTime: UserDefaults.standard.libreActiveSensorUnlockCode, unlockCount: UserDefaults.standard.libreActiveSensorUnlockCount))
+        if securityGeneration == 2 {
+            // Gen2 needs the BLELogin (F001) characteristic to exchange the
+            // challenge and reply.
+            let loginCharacteristic = service.characteristics?.first { $0.uuid == CBUUID(string: CBUUID_WriteCharacteristic_Libre2) }
+            if let loginCharacteristic {
+                startGen2Login(loginCharacteristic: loginCharacteristic)
+            } else {
+                trace("gen2 login cannot start: BLELogin (F001) characteristic not found", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error)
+            }
+        } else {
+            UserDefaults.standard.libreActiveSensorUnlockCount += 1
 
-        // Queue the unlock directly after the notification subscription. Waiting for CoreBluetooth's
-        // notification-state callback can delay it long enough for Libre 2 to disconnect.
-        trace("in peripheral didDiscoverCharacteristicsFor, writing streaming unlock payload: %{public}@", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info, unLockPayLoad.hexEncodedString())
-            
-        // user may have chosen to run xDrip4iOS in parallel with other apps, in this case suppress sending unlockpayload
-        if !UserDefaults.standard.suppressUnLockPayLoad {
-            _ = writeDataToPeripheral(data: unLockPayLoad, type: .withResponse)
+            trace("sensorid as data =  %{public}@, patchinfo = %{public}@, unlockcode = %{public}@, unlockcount = %{public}@", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info, libreSensorUID.hexEncodedString(), librePatchInfo.hexEncodedString(), UserDefaults.standard.libreActiveSensorUnlockCode.description, UserDefaults.standard.libreActiveSensorUnlockCount.description)
+
+            let unLockPayLoad = Data(Libre2BLEUtilities.streamingUnlockPayload(sensorUID: libreSensorUID, info: librePatchInfo, enableTime: UserDefaults.standard.libreActiveSensorUnlockCode, unlockCount: UserDefaults.standard.libreActiveSensorUnlockCount))
+
+            // Queue the unlock directly after the notification subscription.
+            // Waiting for CoreBluetooth's notification-state callback can delay it
+            // long enough for Libre 2 to disconnect.
+            trace("in peripheral didDiscoverCharacteristicsFor, writing streaming unlock payload: %{public}@", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info, unLockPayLoad.hexEncodedString())
+
+            // user may have chosen to run xDrip4iOS in parallel with other apps, in this case suppress sending unlockpayload
+            if !UserDefaults.standard.suppressUnLockPayLoad {
+                _ = writeDataToPeripheral(data: unLockPayLoad, type: .withResponse)
+            }
         }
     }
     
@@ -246,6 +297,9 @@ class CGMLibre2Transmitter: BluetoothTransmitter, CGMTransmitter {
             self.libreNFC = nil
             self.libreSensorType = nil
             self.expectedBluetoothNameFromNFC = nil
+            self.gen2BleLogin?.close()
+            self.gen2BleLogin = nil
+            self.gen2LoginState = .expectingChallenge
         }
         if Thread.isMainThread {
             tearDown()
@@ -273,8 +327,17 @@ class CGMLibre2Transmitter: BluetoothTransmitter, CGMTransmitter {
         return serialNumber.serialNumber.suffix(9).uppercased() == deviceName.suffix(9).uppercased()
     }
     
-    /// process value received from transmitter
+    /// process value received from transmitter (Gen1 classic path)
     public func processValue(value: Data, sensorUID: Data) {
+        processFrameValue(value) { [weak self] encryptedFrame, frameArrivalDate, assemblyDuration in
+            self?.processCompleteFrame(encryptedFrame, sensorUID: sensorUID, frameArrivalDate: frameArrivalDate, assemblyDuration: assemblyDuration)
+        }
+    }
+
+    /// Reassembles the 46-byte Libre 2 frame from the MTU fragments and hands the
+    /// completed frame to `onComplete`. Generation-agnostic: the caller decides how
+    /// to decrypt the completed frame (Gen1 classic or Gen2 Speck).
+    private func processFrameValue(_ value: Data, _ onComplete: (Data, Date, TimeInterval) -> Void) {
         let arrival = frameAssemblyClock.now
         let frameArrivalDate = Date()
         let appendResult = frameAssembler.append(value, arrival: arrival)
@@ -296,15 +359,10 @@ class CGMLibre2Transmitter: BluetoothTransmitter, CGMTransmitter {
             return
 
         case let .oversized(receivedByteCount):
-            trace("in peripheral didUpdateValueFor, assembled Libre 2 frame contains %{public}@ bytes instead of 46, discarding it", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error, receivedByteCount.description)
+            trace("assembled Libre 2 frame contains %{public}@ bytes instead of 46, discarding it", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error, receivedByteCount.description)
 
         case let .complete(encryptedFrame, assemblyDuration):
-            processCompleteFrame(
-                encryptedFrame,
-                sensorUID: sensorUID,
-                frameArrivalDate: frameArrivalDate,
-                assemblyDuration: assemblyDuration
-            )
+            onComplete(encryptedFrame, frameArrivalDate, assemblyDuration)
         }
     }
 
@@ -384,6 +442,123 @@ class CGMLibre2Transmitter: BluetoothTransmitter, CGMTransmitter {
         cGMLibre2TransmitterDelegate?.received(sensorTimeInMinutes: Int(parsedBLEData.sensorTimeInMinutes), from: self)
     }
 
+    // MARK: - Gen2 (Speck) login and frames
+
+    /// True when the stored patch info identifies a Gen2 (Speck) sensor. The
+    /// generation is derived from the type byte of the 6-byte info (l2ru.md §2.3);
+    /// it is stable for the life of the scanned sensor.
+    private func isGen2() -> Bool {
+        guard let info = UserDefaults.standard.librePatchInfo else { return false }
+        return LibreSensorType.securityGeneration(info: info) == 2
+    }
+
+    /// Begins the Gen2 login for the current GATT link. Subscribes to the
+    /// BLELogin (F001) notifications and asks the sensor for its 14-byte
+    /// security challenge. The challenge/reply then arrive on F001 and are
+    /// handled in `processGen2LoginPart`; once authenticated, the 46-byte frames
+    /// stream on F002 and are handled in `processValueGen2`.
+    private func startGen2Login(loginCharacteristic: CBCharacteristic) {
+        guard let uid = UserDefaults.standard.libreSensorUID, let record = UserDefaults.standard.libre2Gen2Provisioning else {
+            trace("gen2 login cannot start: no stored ident or provisioning record (run the Gen2 NFC enable-streaming first)", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error)
+            return
+        }
+
+        // One login per GATT link; a fresh challenge resets the previous session
+        // (answerChallenge closes the prior exchange).
+        gen2BleLogin = Libre2Gen2BleLogin(random: { Self.random7() })
+        gen2LoginState = .expectingChallenge
+
+        // Subscribe to the BLELogin (F001) notifications: the sensor answers the
+        // read-challenge command below with a 14-byte challenge, and later the
+        // 25-byte login reply, both on F001.
+        setNotifyValue(true, for: loginCharacteristic)
+
+        // Ask the sensor to send its security challenge (read-challenge command).
+        _ = writeDataToPeripheral(data: Data([Libre2Gen2Protocol.cmdReadChallenge]), type: .withResponse)
+
+        trace("gen2 login started: uid=%{public}@, record=%{public}@", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info, uid.hexEncodedString(), record.hexEncodedString())
+    }
+
+    /// Handles one BLELogin (F001) notification during the Gen2 login: the
+    /// 14-byte challenge (answered with the 19-byte response) or the 25-byte
+    /// reply (in 7- and 18-byte halves).
+    private func processGen2LoginPart(_ value: [UInt8]) {
+        guard let login = gen2BleLogin else {
+            trace("gen2 login part received but no login object, discarding", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error)
+            return
+        }
+        switch gen2LoginState {
+        case .expectingChallenge:
+            guard value.count == Libre2Gen2Protocol.bleChallengeBytes else {
+                trace("gen2 challenge wrong length %{public}d, discarding", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error, value.count)
+                return
+            }
+            guard let uid = UserDefaults.standard.libreSensorUID, let record = UserDefaults.standard.libre2Gen2Provisioning, let answer = login.answerChallenge(uid: Array(uid), record: Array(record), challenge: value) else {
+                trace("gen2 answerChallenge failed: %{public}@", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error, login.failure ?? "?")
+                closeGen2Login()
+                return
+            }
+            _ = writeDataToPeripheral(data: Data(answer), type: .withResponse)
+            gen2LoginState = .expectingReply
+        case .expectingReply:
+            switch login.onReplyPart(value) {
+            case .needMore:
+                return
+            case .accepted:
+                gen2LoginState = .authenticated
+                trace("gen2 login accepted", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info)
+            case .rejected:
+                trace("gen2 login rejected: %{public}@", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error, login.failure ?? "?")
+                closeGen2Login()
+            }
+        case .authenticated:
+            // A late F001 notification after login: the frames arrive on F002.
+            return
+        }
+    }
+
+    /// Handles one CompositeRawData (F002) notification for a Gen2 sensor:
+    /// reassembles the 46-byte frame and decrypts it with the Gen2 session.
+    private func processValueGen2(_ value: Data) {
+        processFrameValue(value) { [weak self] encryptedFrame, frameArrivalDate, assemblyDuration in
+            self?.processGen2Frame(encryptedFrame, assemblyDuration: assemblyDuration)
+        }
+    }
+
+    /// Decrypts a completed Gen2 frame with the login session and passes the
+    /// plaintext to the numeric-pipeline seam.
+    private func processGen2Frame(_ encryptedFrame: Data, assemblyDuration: TimeInterval) {
+        guard let login = gen2BleLogin, login.authenticated else {
+            trace("gen2 frame received but not authenticated, discarding", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error)
+            return
+        }
+        guard let decrypted = login.decryptFrame(Array(encryptedFrame)) else {
+            trace("gen2 frame decryption failed (frame size or session)", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error)
+            return
+        }
+        processGen2DecryptedFrame(Data(decrypted), assemblyDuration: assemblyDuration)
+    }
+
+    /// Seam for the Gen2 numeric pipeline. `frame` is a decrypted 46-byte Gen2
+    /// frame (2-byte sequence in clear + 44-byte plaintext). The pipeline that
+    /// turns it into a glucose reading (l2ru.md §9 frame layout → §11 raw →
+    /// mg/dL) plugs in here. Until then, the decrypted frame is traced only.
+    private func processGen2DecryptedFrame(_ frame: Data, assemblyDuration: TimeInterval) {
+        trace("gen2 decrypted frame (pipeline seam): %{public}@, assemblySeconds=%{public}@", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info, frame.hexEncodedString(), formatted(assemblyDuration))
+    }
+
+    /// Closes the Gen2 login session and wipes its key material.
+    private func closeGen2Login() {
+        gen2BleLogin?.close()
+        gen2BleLogin = nil
+        gen2LoginState = .expectingChallenge
+    }
+
+    /// Seven cryptographically-secure random bytes for the Gen2 login.
+    private static func random7() -> [UInt8] {
+        (0..<Libre2Gen2Protocol.randomBytes).map { _ in UInt8.random(in: 0...255) }
+    }
+
     private func formatted(_ value: TimeInterval?) -> String {
         guard let value else { return "n/a" }
         return String(format: "%.3f", value)
@@ -442,6 +617,14 @@ extension CGMLibre2Transmitter: LibreNFCDelegate {
     func received(fram: Data) {
         trace("received fram :  %{public}@", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info, fram.hexEncodedString())
         
+        // Gen2 (Speck) FRAM arrives already decrypted (read with the Speck auth
+        // session during the NFC scan); store it for the numeric pipeline. Gen1
+        // FRAM arrives encrypted and is decrypted below.
+        if isGen2() {
+            UserDefaults.standard.libre2Gen2FRAM = fram
+            return
+        }
+
         // if we already know the patchinfo (which we should because normally received(sensorUID: Data, patchInfo: Data) gets called before received(fram: Data), then patchInfo should not be nil
         // same for sensorUID
         if let patchInfo = UserDefaults.standard.librePatchInfo, let sensorUID = UserDefaults.standard.libreSensorUID, let libreSensorType = LibreSensorType.type(patchInfo: patchInfo.hexEncodedString().uppercased()), let serialNumber = sensorSerialNumber {
