@@ -19,9 +19,9 @@ let persisted_result_offset = 0x380
 let persisted_result_size = 0x168
 let configuration_result_offset = persisted_result_offset - state_header_size   // 0x36e
 let processing_flags_offset = 0x193
-let skip_current_blend = 1
-let packet_samples_only = 2
-let delayed_history = 4
+let skip_current_blend: UInt8 = 1
+let packet_samples_only: UInt8 = 2
+let delayed_history: UInt8 = 4
 
 /// The fixed 12-byte state header (must match the native envelope).
 let state_header: [UInt8] = [0x38, 0x78, 0x22, 0x14, 1, 0, 12, 0, 1, 0, 0x20, 5]
