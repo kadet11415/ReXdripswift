@@ -545,6 +545,18 @@ class CGMLibre2Transmitter: BluetoothTransmitter, CGMTransmitter {
     /// mg/dL) plugs in here. Until then, the decrypted frame is traced only.
     private func processGen2DecryptedFrame(_ frame: Data, assemblyDuration: TimeInterval) {
         trace("gen2 decrypted frame (pipeline seam): %{public}@, assemblySeconds=%{public}@", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info, frame.hexEncodedString(), formatted(assemblyDuration))
+        guard let info = UserDefaults.standard.librePatchInfo else {
+            trace("gen2 frame but no stored patch info, discarding", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error)
+            return
+        }
+        guard let reading = Libre2Gen2Pipeline.processFrame(frame: Array(frame), info: Array(info)) else {
+            trace("gen2 frame rejected by numeric pipeline (no state or incompatible)", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error)
+            return
+        }
+        let glucoseData = [GlucoseData(timeStamp: Date(), glucoseLevelRaw: Double(reading.glucose))]
+        var copy = glucoseData
+        cgmTransmitterDelegate?.cgmTransmitterInfoReceived(glucoseData: &copy, transmitterBatteryInfo: nil, sensorAge: TimeInterval(minutes: Double(reading.minute)))
+        cGMLibre2TransmitterDelegate?.received(sensorTimeInMinutes: Int(reading.minute), from: self)
     }
 
     /// Closes the Gen2 login session and wipes its key material.
@@ -622,6 +634,9 @@ extension CGMLibre2Transmitter: LibreNFCDelegate {
         // FRAM arrives encrypted and is decrypted below.
         if isGen2() {
             UserDefaults.standard.libre2Gen2FRAM = fram
+            if let info = UserDefaults.standard.librePatchInfo {
+                _ = Libre2Gen2Pipeline.buildState(fram: Array(fram), info: Array(info))
+            }
             return
         }
 

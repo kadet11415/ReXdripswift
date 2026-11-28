@@ -7,6 +7,30 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		4D820001301F900300000001 /* Libre2Gen2Exchange.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D820001301F900300000002 /* Libre2Gen2Exchange.swift */; };
+		4D820001301F900400000001 /* Libre2Gen2Nfc.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D820001301F900400000002 /* Libre2Gen2Nfc.swift */; };
+		4D820001301F900500000001 /* Libre2Gen2ExchangeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D820001301F900500000002 /* Libre2Gen2ExchangeTests.swift */; };
+		4D820001301F900600000001 /* Libre2Gen1VendorFixtureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D820001301F900600000002 /* Libre2Gen1VendorFixtureTests.swift */; };
+		4D820001301F900100000001 /* Libre2Gen2Crypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D820001301F900100000002 /* Libre2Gen2Crypto.swift */; };
+		b1fadf3a52674ec8a2f00dfe /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2Activation.swift in Sources */ = {isa = PBXBuildFile; fileRef = e876438e002645f8bd42793f /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2Activation.swift */;};
+		6303187039d0406e9dc33552 /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2NfcPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = cdd3ef6fda26453b9f8b8ef5 /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2NfcPayload.swift */;};
+		c8bccbe82e3b4453b4fbc3f3 /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2FactoryActivation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47beb86d0650462bb526e27d /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2FactoryActivation.swift */;};
+		f04f3b708e484e009ccd52a4 /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2PatchProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5a93e0429b8e4a00b8daf8ec /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2PatchProfile.swift */;};
+		90bb1b718e8d44418c6b670f /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2Gen2Pipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26683e591fb340e68698b080 /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2Gen2Pipeline.swift */;};
+		384f83c65d744789afba8929 /* Libre2BleProcessing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 408a2ebbc6e44ebcb3d6acc2 /* Libre2BleProcessing.swift */;};
+		ba8342d886354bd6b1506cca /* Libre2DecodedInputs.swift in Sources */ = {isa = PBXBuildFile; fileRef = f5e75c48dfea4975bb23abd7 /* Libre2DecodedInputs.swift */;};
+		7d49f5cf47234cec84d50ecd /* Libre2ProcessingIO.swift in Sources */ = {isa = PBXBuildFile; fileRef = c5412f7bf8614e0fab6d1d0f /* Libre2ProcessingIO.swift */;};
+		86e9c26403504ffbad0214cc /* Libre2NumericPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = e35316cd03154d519e17ad4f /* Libre2NumericPipeline.swift */;};
+		770daf91dbcd486786e4e7f2 /* Libre2InputWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4dcd30d6c02d41ccbae80420 /* Libre2InputWindow.swift */;};
+		af8aa1c249e4430ca0b2cb78 /* Libre2ReferenceCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9615a3efcd8b4d3ba25307d9 /* Libre2ReferenceCache.swift */;};
+		31690eaa4d844632a17c79a1 /* Libre2TemporalHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ad49e76369e448e929a7c47 /* Libre2TemporalHistory.swift */;};
+		373d4b57b8c84d85b180c0a8 /* Libre2TemporalCurrent.swift in Sources */ = {isa = PBXBuildFile; fileRef = a5f427785f8041cf898a20b3 /* Libre2TemporalCurrent.swift */;};
+		7a0724f6fdc04a07a62a4412 /* Libre2TemporalComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 479ec85e8eb74e32b28bb97f /* Libre2TemporalComponents.swift */;};
+		cc737f73207843a8825f7a50 /* Libre2PersistentState.swift in Sources */ = {isa = PBXBuildFile; fileRef = d80326fa521c40e6ae4ce990 /* Libre2PersistentState.swift */;};
+		58f217d1879a4376bd1f075d /* Libre2RecoveredComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = eb88b092f3b949738763ba01 /* Libre2RecoveredComponents.swift */;};
+		7eaf5bd0eee54796aecb3794 /* Libre2FactoryLookup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ec1258d9495471ebb1e7d26 /* Libre2FactoryLookup.swift */;};
+		3c47219738fb4546bb96a6d9 /* Libre2TemporalTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5befe470ba7b4321a0437a90 /* Libre2TemporalTypes.swift */;};
+		4D820001301F900200000001 /* Libre2Gen2CryptoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D820001301F900200000002 /* Libre2Gen2CryptoTests.swift */; };
 		DC75E38AD2C1C9CD3E1A5895 /* GS1Native.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 29F213F1D8851504C41893ED /* GS1Native.xcframework */; };
 		01C6E2CD756045B18A1AEFDA /* CRC8.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4008CCB965B411E984B772E /* CRC8.swift */; };
 		0605C52C8CB943ECA6BDC200 /* Aidex+BluetoothPeripheral.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79B5898AC80C4FE08B06D84B /* Aidex+BluetoothPeripheral.swift */; };
@@ -1061,6 +1085,30 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		4D820001301F900300000002 /* Libre2Gen2Exchange.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2Gen2Exchange.swift; sourceTree = "<group>"; };
+		4D820001301F900400000002 /* Libre2Gen2Nfc.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2Gen2Nfc.swift; sourceTree = "<group>"; };
+		4D820001301F900500000002 /* Libre2Gen2ExchangeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2Gen2ExchangeTests.swift; sourceTree = "<group>"; };
+		4D820001301F900600000002 /* Libre2Gen1VendorFixtureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2Gen1VendorFixtureTests.swift; sourceTree = "<group>"; };
+		4D820001301F900100000002 /* Libre2Gen2Crypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2Gen2Crypto.swift; sourceTree = "<group>"; };
+		e876438e002645f8bd42793f /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2Activation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2Activation.swift; sourceTree = "<group>";};
+		cdd3ef6fda26453b9f8b8ef5 /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2NfcPayload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2NfcPayload.swift; sourceTree = "<group>";};
+		47beb86d0650462bb526e27d /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2FactoryActivation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2FactoryActivation.swift; sourceTree = "<group>";};
+		5a93e0429b8e4a00b8daf8ec /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2PatchProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2PatchProfile.swift; sourceTree = "<group>";};
+		26683e591fb340e68698b080 /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2Gen2Pipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2Gen2Pipeline.swift; sourceTree = "<group>";};
+		408a2ebbc6e44ebcb3d6acc2 /* Libre2BleProcessing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2BleProcessing.swift; sourceTree = "<group>";};
+		f5e75c48dfea4975bb23abd7 /* Libre2DecodedInputs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2DecodedInputs.swift; sourceTree = "<group>";};
+		c5412f7bf8614e0fab6d1d0f /* Libre2ProcessingIO.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2ProcessingIO.swift; sourceTree = "<group>";};
+		e35316cd03154d519e17ad4f /* Libre2NumericPipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2NumericPipeline.swift; sourceTree = "<group>";};
+		4dcd30d6c02d41ccbae80420 /* Libre2InputWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2InputWindow.swift; sourceTree = "<group>";};
+		9615a3efcd8b4d3ba25307d9 /* Libre2ReferenceCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2ReferenceCache.swift; sourceTree = "<group>";};
+		9ad49e76369e448e929a7c47 /* Libre2TemporalHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2TemporalHistory.swift; sourceTree = "<group>";};
+		a5f427785f8041cf898a20b3 /* Libre2TemporalCurrent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2TemporalCurrent.swift; sourceTree = "<group>";};
+		479ec85e8eb74e32b28bb97f /* Libre2TemporalComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2TemporalComponents.swift; sourceTree = "<group>";};
+		d80326fa521c40e6ae4ce990 /* Libre2PersistentState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2PersistentState.swift; sourceTree = "<group>";};
+		eb88b092f3b949738763ba01 /* Libre2RecoveredComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2RecoveredComponents.swift; sourceTree = "<group>";};
+		4ec1258d9495471ebb1e7d26 /* Libre2FactoryLookup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2FactoryLookup.swift; sourceTree = "<group>";};
+		5befe470ba7b4321a0437a90 /* Libre2TemporalTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2TemporalTypes.swift; sourceTree = "<group>";};
+		4D820001301F900200000002 /* Libre2Gen2CryptoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2Gen2CryptoTests.swift; sourceTree = "<group>"; };
 		29F213F1D8851504C41893ED /* GS1Native.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = "GS1Native.xcframework"; path = "Vendor/GS1Native/GS1Native.xcframework"; sourceTree = SOURCE_ROOT; };
 		FC4C2CD24CCBDD12F4AAD88F /* OttaiParser.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OttaiParser.swift; sourceTree = "<group>"; };
 		008DD8362C3D359B7EA1B6BD /* Libre3PairingFlow.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Libre3PairingFlow.swift; sourceTree = "<group>"; };
@@ -2998,6 +3046,9 @@
 		4F2600213002000200000001 /* xDrip Tests */ = {
 			isa = PBXGroup;
 			children = (
+				4D820001301F900600000002 /* Libre2Gen1VendorFixtureTests.swift */,
+				4D820001301F900500000002 /* Libre2Gen2ExchangeTests.swift */,
+				4D820001301F900200000002 /* Libre2Gen2CryptoTests.swift */,
 				C2BBCA83D24E98D08C260FC2 /* Libre3 */,
 				BA0709260000000000000002 /* BasalInjectionTests.swift */,
 				4F3100153007000100000001 /* BatteryHistoryTests.swift */,
@@ -3395,6 +3446,27 @@
 		F80D916924F828D5006840B5 /* Libre2 */ = {
 			isa = PBXGroup;
 			children = (
+				4D820001301F900400000002 /* Libre2Gen2Nfc.swift */,
+				4D820001301F900300000002 /* Libre2Gen2Exchange.swift */,
+				4D820001301F900100000002 /* Libre2Gen2Crypto.swift */,
+				e876438e002645f8bd42793f /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2Activation.swift */,
+				cdd3ef6fda26453b9f8b8ef5 /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2NfcPayload.swift */,
+				47beb86d0650462bb526e27d /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2FactoryActivation.swift */,
+				5a93e0429b8e4a00b8daf8ec /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2PatchProfile.swift */,
+				26683e591fb340e68698b080 /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2Gen2Pipeline.swift */,
+				408a2ebbc6e44ebcb3d6acc2 /* Libre2BleProcessing.swift */,
+				f5e75c48dfea4975bb23abd7 /* Libre2DecodedInputs.swift */,
+				c5412f7bf8614e0fab6d1d0f /* Libre2ProcessingIO.swift */,
+				e35316cd03154d519e17ad4f /* Libre2NumericPipeline.swift */,
+				4dcd30d6c02d41ccbae80420 /* Libre2InputWindow.swift */,
+				9615a3efcd8b4d3ba25307d9 /* Libre2ReferenceCache.swift */,
+				9ad49e76369e448e929a7c47 /* Libre2TemporalHistory.swift */,
+				a5f427785f8041cf898a20b3 /* Libre2TemporalCurrent.swift */,
+				479ec85e8eb74e32b28bb97f /* Libre2TemporalComponents.swift */,
+				d80326fa521c40e6ae4ce990 /* Libre2PersistentState.swift */,
+				eb88b092f3b949738763ba01 /* Libre2RecoveredComponents.swift */,
+				4ec1258d9495471ebb1e7d26 /* Libre2FactoryLookup.swift */,
+				5befe470ba7b4321a0437a90 /* Libre2TemporalTypes.swift */,
 				F80D916A24F82913006840B5 /* CGMLibre2Transmitter.swift */,
 				F8B955EA2591355200C06016 /* CGMLibre2Transmitter+TestData.swift */,
 				F80D916C24F82A17006840B5 /* CGMLibre2TransmitterDelegate.swift */,
@@ -5045,6 +5117,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4D820001301F900600000001 /* Libre2Gen1VendorFixtureTests.swift in Sources */,
+				4D820001301F900500000001 /* Libre2Gen2ExchangeTests.swift in Sources */,
+				4D820001301F900200000001 /* Libre2Gen2CryptoTests.swift in Sources */,
 				46EA31A4775C73E433617ADC /* OttaiGlobalLoginTests.swift in Sources */,
 				0DDCE492A87A910F4558ECF6 /* OttaiLoginFlowTests.swift in Sources */,
 				9264B9B389F43524A83E2D84 /* OttaiAccountSensorsTests.swift in Sources */,
@@ -5098,6 +5173,27 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4D820001301F900400000001 /* Libre2Gen2Nfc.swift in Sources */,
+				4D820001301F900300000001 /* Libre2Gen2Exchange.swift in Sources */,
+				4D820001301F900100000001 /* Libre2Gen2Crypto.swift in Sources */,
+				b1fadf3a52674ec8a2f00dfe /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2Activation.swift in Sources */,
+				6303187039d0406e9dc33552 /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2NfcPayload.swift in Sources */,
+				c8bccbe82e3b4453b4fbc3f3 /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2FactoryActivation.swift in Sources */,
+				f04f3b708e484e009ccd52a4 /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2PatchProfile.swift in Sources */,
+				90bb1b718e8d44418c6b670f /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2Gen2Pipeline.swift in Sources */,
+				384f83c65d744789afba8929 /* Libre2BleProcessing.swift in Sources */,
+				ba8342d886354bd6b1506cca /* Libre2DecodedInputs.swift in Sources */,
+				7d49f5cf47234cec84d50ecd /* Libre2ProcessingIO.swift in Sources */,
+				86e9c26403504ffbad0214cc /* Libre2NumericPipeline.swift in Sources */,
+				770daf91dbcd486786e4e7f2 /* Libre2InputWindow.swift in Sources */,
+				af8aa1c249e4430ca0b2cb78 /* Libre2ReferenceCache.swift in Sources */,
+				31690eaa4d844632a17c79a1 /* Libre2TemporalHistory.swift in Sources */,
+				373d4b57b8c84d85b180c0a8 /* Libre2TemporalCurrent.swift in Sources */,
+				7a0724f6fdc04a07a62a4412 /* Libre2TemporalComponents.swift in Sources */,
+				cc737f73207843a8825f7a50 /* Libre2PersistentState.swift in Sources */,
+				58f217d1879a4376bd1f075d /* Libre2RecoveredComponents.swift in Sources */,
+				7eaf5bd0eee54796aecb3794 /* Libre2FactoryLookup.swift in Sources */,
+				3c47219738fb4546bb96a6d9 /* Libre2TemporalTypes.swift in Sources */,
 				A865A59F6A7786509E796F5D /* OttaiNetSecurity.swift in Sources */,
 				D237B2428AE011CB4DC5F5BE /* OttaiLoginFlow.swift in Sources */,
 				365A060645E41460E00FB92B /* OttaiNFCWake.swift in Sources */,
@@ -6710,7 +6806,6 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
-				OBJROOT = "";
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
 				SHARED_PRECOMPS_DIR = "";
@@ -6718,7 +6813,6 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_COMPILATION_MODE = singlefile;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SYMROOT = "";
 			};
 			name = Debug;
 		};
@@ -6773,13 +6867,11 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
-				OBJROOT = "";
 				SDKROOT = iphoneos;
 				SHARED_PRECOMPS_DIR = "";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
-				SYMROOT = "";
 				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;

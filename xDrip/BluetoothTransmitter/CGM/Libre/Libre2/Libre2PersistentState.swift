@@ -71,6 +71,15 @@ func valid_state(state: [UInt8]) -> Bool {
     return has_state_header(state: state) && valid_configuration(configuration: Array(state[state_header_size..<(state_header_size + configuration_size)]))
 }
 
+/// A persisted state is usable for a sensor when its header/CRC is valid, it
+/// has been started (the 2010-epoch timestamp at config offset 0 is non-zero)
+/// and its stored wear matches the sensor's nominal wear.
+func compatible_state(state: [UInt8], nominal_wear: UInt16) -> Bool {
+    if !valid_state(state: state) { return false }
+    let config = state_header_size
+    return read_state_u32(state, config) != 0 && read_state_u16(state, config + 0x14) == nominal_wear
+}
+
 func update_configuration_checksum(_ configuration: inout [UInt8]) {
     let crc = state_crc(Array(configuration[0..<(configuration_size - 2)]))
     write_state_u16(&configuration, configuration_size - 2, crc)

@@ -617,6 +617,15 @@ extension UserDefaults {
         /// - Libre patch info - used in Libre 2 setup - should be read first eg via bubble or mm and then used in Libre 2 communication
         /// - stored as data as read from transmitter
         case librePatchInfo = "librePatchInfo"
+        /// - Libre 2 Gen2 (Speck) provisioning record, as returned by the Gen2
+        ///   enable-streaming NFC command: 10 or 12 bytes (streamPrefix + salt + extra,
+        ///   plus the stored root slot when present). Persists the BLE-login state.
+        case libre2Gen2Provisioning = "libre2Gen2Provisioning"
+        /// - Libre 2 Gen2 FRAM, the 344-byte persistent state read (already
+        ///   decrypted) with the Speck auth session during the NFC scan. Consumed
+        ///   by the numeric pipeline.
+        case libre2Gen2FRAM = "libre2Gen2FRAM"
+        case libre2Gen2State = "libre2Gen2State"
 
         // heartbeat
         /// the last heartbeat connection timestamp
@@ -3363,6 +3372,52 @@ extension UserDefaults {
         }
         set {
             set(newValue, forKey: Key.librePatchInfo.rawValue)
+        }
+    }
+
+    /// Libre 2 Gen2 (Speck) provisioning record, 10 or 12 bytes, from the Gen2
+    /// enable-streaming NFC command. nil when the scanned sensor is not a Gen2
+    /// sensor (or no Gen2 enable-streaming has succeeded).
+    var libre2Gen2Provisioning: Data? {
+        get {
+            if let data = object(forKey: Key.libre2Gen2Provisioning.rawValue) as? Data {
+                return data
+            } else {
+                return nil
+            }
+        }
+        set {
+            set(newValue, forKey: Key.libre2Gen2Provisioning.rawValue)
+        }
+    }
+
+    /// Libre 2 Gen2 FRAM (344 bytes), read already-decrypted during the NFC scan.
+    var libre2Gen2FRAM: Data? {
+        get {
+            if let data = object(forKey: Key.libre2Gen2FRAM.rawValue) as? Data {
+                return data
+            } else {
+                return nil
+            }
+        }
+        set {
+            set(newValue, forKey: Key.libre2Gen2FRAM.rawValue)
+        }
+    }
+
+    /// Libre 2 Gen2 MESS numeric state (13664 bytes), built from the FRAM at
+    /// activation and advanced on every decrypted frame. nil when the Gen2
+    /// pipeline has not been initialized for the scanned sensor.
+    var libre2Gen2State: Data? {
+        get {
+            if let data = object(forKey: Key.libre2Gen2State.rawValue) as? Data {
+                return data
+            } else {
+                return nil
+            }
+        }
+        set {
+            set(newValue, forKey: Key.libre2Gen2State.rawValue)
         }
     }
 
