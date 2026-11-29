@@ -71,6 +71,9 @@ final class Libre2Gen2Nfc {
     /// Replies with a status byte whose bit 0 is set, or that is empty, are bad.
     private func good(_ reply: [UInt8]?) -> Bool {
         guard let reply, !reply.isEmpty else { return false }
+        // RU Libre 2 Gen2 частный случай: сенсор отвечает 0x2B (bit 0 set) на
+        // root slot read / challenge / enable streaming, но это OK для него.
+        if reply[0] == 0x2B { return true }
         return (reply[0] & 1) == 0
     }
 
