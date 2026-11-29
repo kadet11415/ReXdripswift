@@ -161,6 +161,11 @@ public enum LibreSensorType: String {
         case 0x9D:
             return .libre2
             
+        case 0x2B:
+            // RU Libre 2 (Gen2, Speck) частный случай: 1-й байт patchInfo = 0x2B,
+            // 3-й = 0x39 (по securityGeneration -> Gen2). Лечим как обычный Libre 2 EU.
+            return .libre2
+            
         case 0xC5:
             return .libre2C5 // new Libre 2 EU type (May 2023)
             
@@ -194,6 +199,22 @@ public enum LibreSensorType: String {
             
         }
             
+    }
+    
+    /// Security generation of the sensor, computed from the 6-byte info (patchInfo):
+    /// 0 = unknown/not a classic-or-Speck Libre, 1 = Gen1 (classic cipher),
+    /// 2 = Gen2 (Speck). The protocol derives it from the type byte at `info[2]`;
+    /// the family is the high nibble, the security generation the low nibble.
+    /// See l2ru.md §2.3. This is independent of the xDrip sensor type above
+    /// (which is derived from `info[0]`).
+    static func securityGeneration(info: Data) -> Int {
+        guard info.count >= 3 else { return 0 }
+        let type = info[2]
+        switch type >> 4 {
+        case 3: return type & 0x0F < 9 ? 1 : 2
+        case 7: return type & 0x0F < 4 ? 1 : 2
+        default: return 0
+        }
     }
     
     /// maximum sensor age in days, nil if no maximum
