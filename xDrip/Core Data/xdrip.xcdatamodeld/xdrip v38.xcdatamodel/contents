@@ -57,6 +57,7 @@
         <attribute name="phoneCollectedLive" optional="YES" attributeType="Boolean" usesScalarValueType="NO"/>
         <attribute name="watchCollectedLive" optional="YES" attributeType="Boolean" usesScalarValueType="NO"/>
         <attribute name="watchCollectedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="watchNightscoutOwned" optional="NO" attributeType="Boolean" usesScalarValueType="YES" defaultValueString="NO"/>
         <attribute name="watchReceivedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
         <relationship name="calibration" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Calibration" inverseName="bgreadings" inverseEntity="Calibration"/>
         <relationship name="sensor" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Sensor" inverseName="readings" inverseEntity="Sensor"/>
