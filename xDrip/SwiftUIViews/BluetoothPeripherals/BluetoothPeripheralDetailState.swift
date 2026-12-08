@@ -943,6 +943,14 @@ private extension BluetoothPeripheralDetailState {
             return "⚠️ " + activationBlockedMessage
         }
 
+        // Gen2 (Speck) Libre 2 status: show the provisioning/login state so the
+        // user can see the enable-streaming and BLE-login progress.
+        if let bluetoothPeripheral = bluetoothPeripheral,
+           let transmitter = bluetoothPeripheralManager?.getBluetoothTransmitter(for: bluetoothPeripheral, createANewOneIfNecesssary: false) as? CGMLibre2Transmitter,
+           !transmitter.gen2StatusText.isEmpty {
+            return transmitter.gen2StatusText
+        }
+
         if let useOtherApp = dexcomUseOtherAppForStatusFooter() {
             return useOtherApp
                 ? Texts_BluetoothPeripheralView.runningInCoexistenceMode

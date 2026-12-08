@@ -49,8 +49,11 @@ enum Libre2Gen2Protocol {
     static let bleLoginReplyBytes = 25
     static let bleFrameBytes = 46
     static let blockBytes = 8
-    /// Framing in front of the encrypted part of an NFC reply, after the status byte.
+    /// Framing in front of the encrypted part of an NFC reply in Juggluco's
+    /// transceive result (which includes the leading ISO15693 status byte).
+    /// CoreNFC sendRequest returns Data without that status byte.
     static let nfcReplyHeaderBytes = 8
+    static let authenticationResponseHeaderBytes = 8
 
     static let cmdActivate: UInt8 = 0x1B
     static let cmdEnableStreaming: UInt8 = 0x1E
@@ -69,6 +72,11 @@ enum Libre2Gen2Protocol {
         default: return nil
         }
     }
+
+    /// The readAttribute response does not report the root slot. Until the
+    /// protocol exposes it in validated provisioning metadata, use Juggluco's
+    /// documented fallback slot 1 for missing/legacy slot records.
+    static let defaultRootSlot = 1
 
     /// Auth nonce: salt bytes, BLE flag bit in byte 3, then LE32(counter + step).
     static func authNonce(_ salt: [UInt8], counter: UInt32, ble: Bool, step: UInt32) -> [UInt8] {
@@ -106,8 +114,8 @@ final class Libre2Gen2Exchange {
         return Libre2Gen2Exchange(rootSlot: rootSlot, sensorKey: key, ble: ble)
     }
 
-    /// NFC: `02 A1 07 cmd || 15 encrypted bytes`. Returns nil when the
-    /// 25-byte challenge fails its CRC.
+    /// 19-byte request as Juggluco transmits it (length prefix excluded from
+    /// CoreNFC's sendRequest command/data arguments).
     func buildNfcRequest(command: UInt8, challenge: [UInt8], random: [UInt8]) -> [UInt8]? {
         precondition(!ble)
         guard challenge.count == Libre2Gen2Protocol.nfcChallengeBytes,
@@ -149,22 +157,38 @@ final class Libre2Gen2Exchange {
     }
 
     /// Checks the sensor's answer to an authenticate command and derives the
-    /// session key from it. `response` excludes the NFC status byte. Over BLE
-    /// the two trailing bytes are not covered by any check known to us.
+    /// session key from it. `response` is protocol response Data (CoreNFC keeps
+    /// ISO15693 responseFlags separate). Over BLE the two trailing bytes are unknown.
     @discardableResult
     func acceptAuthentication(_ response: [UInt8]) -> Bool {
-        let header = ble ? 0 : Libre2Gen2Protocol.nfcReplyHeaderBytes
-        guard requested, response.count == header + 23 + 2 else {
+        // JugglucoNG: BLE replies carry no framing (header 0); NFC replies have
+        // the 8 framing bytes. Android's transceive prepends a status byte that
+        // CoreNFC separates into responseFlags, so the BLE case must not add it.
+        let responseHeader = ble ? 0 : Libre2Gen2Protocol.authenticationResponseHeaderBytes
+        guard requested, response.count == responseHeader + 23 + 2 else {
             return false
         }
-        if !ble, !Libre2Gen2Crypto.matchesCrc(response, offset: header, payloadLength: 23) {
+        if !ble, !Libre2Gen2Crypto.matchesCrc(response, offset: responseHeader, payloadLength: 23) {
             return false
         }
-        let plain = Libre2Gen2Crypto.cryptCtr(sensorKey, nonce(1), response, offset: header, length: 23)
-        guard Array(plain[0..<7]) == hostRandom else {
-            return false
+        let responseNonce = nonce(1)
+        let plain = Libre2Gen2Crypto.cryptCtr(sensorKey, responseNonce, response, offset: responseHeader, length: 23)
+        if ble {
+            // BLE reply plaintext: hostRandom[7] followed by the 16-byte context.
+            guard Array(plain[0..<7]) == hostRandom else {
+                NSLog("[GEN2-DIAG] BLE auth host-random echo mismatch")
+                return false
+            }
+            sessionKey = Libre2Gen2Crypto.deriveSessionKey(rootSlot, Array(plain[7..<23]))
+        } else {
+            // JugglucoNG NFC auth reply echoes hostRandom in bytes 0..<7;
+            // the 16-byte session context immediately follows in bytes 7..<23.
+            guard Array(plain[0..<7]) == hostRandom else {
+                NSLog("[GEN2-DIAG] NFC auth host-random echo mismatch")
+                return false
+            }
+            sessionKey = Libre2Gen2Crypto.deriveSessionKey(rootSlot, Array(plain[7..<23]))
         }
-        sessionKey = Libre2Gen2Crypto.deriveSessionKey(rootSlot, Array(plain[7..<23]))
         requested = false
         return sessionKey != nil
     }
@@ -201,6 +225,15 @@ final class Libre2Gen2Exchange {
         }
         let nonce: [UInt8] = [0, 0, streamPrefix[0], streamPrefix[1], streamPrefix[2], streamPrefix[3] & 0x7F] + nfcEpoch
         return Libre2Gen2Crypto.cryptBlocks(key, nonce, firstBlock: firstBlock, encrypted)
+    }
+
+    /// Saved-key reconnect flow (JugglucoNG USE_SAVED_KEY): adopt a session key
+    /// decrypted from the F002 BOND vector; no F001 exchange involved.
+    func adoptExternalSessionKey(_ key: [UInt8], streamPrefix: [UInt8]) {
+        precondition(ble)
+        guard key.count == Libre2Gen2Crypto.keyBytes, streamPrefix.count == 4 else { return }
+        sessionKey = key
+        self.streamPrefix = streamPrefix
     }
 
     /// Decrypts one 46-byte BLE data frame; the two-byte sequence stays in clear.
@@ -260,7 +293,7 @@ final class Libre2Gen2BleLogin {
         exchange?.authenticated == true
     }
 
-    init(random: @escaping () -> [UInt8]) {
+    init(random: @escaping () -> [UInt8]?) {
         self.random = random
     }
 
@@ -281,13 +314,28 @@ final class Libre2Gen2BleLogin {
         guard let opened = Libre2Gen2Exchange.open(rootSlot: rootSlot, uid: uid, ble: true) else {
             return failed("No sensor key")
         }
-        let hostRandom = random()
+        guard let hostRandom = random(), hostRandom.count == Libre2Gen2Protocol.randomBytes else {
+            opened.close()
+            return failed("Secure random generation failed")
+        }
         guard let request = opened.buildBleRequest(provisioning: provisioning, challenge: challenge, random: hostRandom) else {
             opened.close()
             return failed("Bad challenge")
         }
         exchange = opened
         return request
+    }
+
+    /// Saved-key reconnect: builds an exchange around an externally decrypted
+    /// session key (BOND vector), skipping the F001 challenge exchange.
+    func adoptSavedSessionKey(key: [UInt8], streamPrefix: [UInt8], rootSlot: Int, uid: [UInt8]) -> Bool {
+        close()
+        guard let opened = Libre2Gen2Exchange.open(rootSlot: rootSlot, uid: uid, ble: true) else {
+            return false
+        }
+        opened.adoptExternalSessionKey(key, streamPrefix: streamPrefix)
+        exchange = opened
+        return true
     }
 
     /// Feeds the 7- and 18-byte halves of the sensor's answer, in order.
@@ -326,7 +374,7 @@ final class Libre2Gen2BleLogin {
         reply = Array(repeating: 0, count: reply.count)
     }
 
-    private let random: () -> [UInt8]
+    private let random: () -> [UInt8]?
     private var exchange: Libre2Gen2Exchange?
     private var reply = [UInt8](repeating: 0, count: Libre2Gen2Protocol.bleLoginReplyBytes)
     private var haveFirstPart = false

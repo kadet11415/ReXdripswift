@@ -997,6 +997,7 @@
 		9264B9B389F43524A83E2D84 /* OttaiAccountSensorsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F291D37D428A82651C62A615 /* OttaiAccountSensorsTests.swift */; };
 		0DDCE492A87A910F4558ECF6 /* OttaiLoginFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F285ECA8A6D051C69039ECE4 /* OttaiLoginFlowTests.swift */; };
 		46EA31A4775C73E433617ADC /* OttaiGlobalLoginTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D6A58C487D651B14EAA0611 /* OttaiGlobalLoginTests.swift */; };
+		4D820001301F900900000002 /* libre2swift_bridge.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D820001301F900900000001 /* libre2swift_bridge.cpp */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1095,6 +1096,8 @@
 		47beb86d0650462bb526e27d /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2FactoryActivation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2FactoryActivation.swift; sourceTree = "<group>";};
 		5a93e0429b8e4a00b8daf8ec /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2PatchProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2PatchProfile.swift; sourceTree = "<group>";};
 		26683e591fb340e68698b080 /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2Gen2Pipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2Gen2Pipeline.swift; sourceTree = "<group>";};
+		4D820001301F900900000001 /* libre2swift_bridge.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = Libre2Processing/libre2swift_bridge.cpp; sourceTree = SOURCE_ROOT; };
+		4D820001301F900900000003 /* libre2swift_bridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Libre2Processing/libre2swift_bridge.h; sourceTree = SOURCE_ROOT; };
 		408a2ebbc6e44ebcb3d6acc2 /* Libre2BleProcessing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2BleProcessing.swift; sourceTree = "<group>";};
 		f5e75c48dfea4975bb23abd7 /* Libre2DecodedInputs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2DecodedInputs.swift; sourceTree = "<group>";};
 		c5412f7bf8614e0fab6d1d0f /* Libre2ProcessingIO.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Libre2ProcessingIO.swift; sourceTree = "<group>";};
@@ -3457,6 +3460,8 @@
 				408a2ebbc6e44ebcb3d6acc2 /* Libre2BleProcessing.swift */,
 				f5e75c48dfea4975bb23abd7 /* Libre2DecodedInputs.swift */,
 				c5412f7bf8614e0fab6d1d0f /* Libre2ProcessingIO.swift */,
+				4D820001301F900900000001 /* libre2swift_bridge.cpp */,
+				4D820001301F900900000003 /* libre2swift_bridge.h */,
 				e35316cd03154d519e17ad4f /* Libre2NumericPipeline.swift */,
 				4dcd30d6c02d41ccbae80420 /* Libre2InputWindow.swift */,
 				9615a3efcd8b4d3ba25307d9 /* Libre2ReferenceCache.swift */,
@@ -4526,6 +4531,8 @@
 			path = BLE;
 			sourceTree = "<group>";
 		};
+
+
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -5181,6 +5188,7 @@
 				c8bccbe82e3b4453b4fbc3f3 /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2FactoryActivation.swift in Sources */,
 				f04f3b708e484e009ccd52a4 /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2PatchProfile.swift in Sources */,
 				90bb1b718e8d44418c6b670f /* xDrip/BluetoothTransmitter/CGM/Libre/Libre2/Libre2Gen2Pipeline.swift in Sources */,
+				4D820001301F900900000002 /* libre2swift_bridge.cpp in Sources */,
 				384f83c65d744789afba8929 /* Libre2BleProcessing.swift in Sources */,
 				ba8342d886354bd6b1506cca /* Libre2DecodedInputs.swift in Sources */,
 				7d49f5cf47234cec84d50ecd /* Libre2ProcessingIO.swift in Sources */,
@@ -6882,6 +6890,7 @@
 				APP_GROUP_IDENTIFIER = "group.com.${DEVELOPMENT_TEAM}.loopkit.LoopGroup";
 				APP_GROUP_IDENTIFIER_TRIO = "group.org.nightscout.${DEVELOPMENT_TEAM}.trio.trio-app-group";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = "$(XDRIP_ENTITLEMENTS_DEBUG)";
 				CODE_SIGN_IDENTITY = "Apple Development";
@@ -6911,6 +6920,7 @@
 				APP_GROUP_IDENTIFIER = "group.com.${DEVELOPMENT_TEAM}.loopkit.LoopGroup";
 				APP_GROUP_IDENTIFIER_TRIO = "group.org.nightscout.${DEVELOPMENT_TEAM}.trio.trio-app-group";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = "$(XDRIP_ENTITLEMENTS_RELEASE)";
 				CODE_SIGN_IDENTITY = "Apple Development";

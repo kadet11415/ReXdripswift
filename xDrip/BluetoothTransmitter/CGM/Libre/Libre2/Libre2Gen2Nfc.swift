@@ -7,8 +7,8 @@ struct Libre2Gen2StreamingGrant {
 }
 
 ///
-/// Libre 2 Gen2 NFC transactions. Every call reads a fresh root slot and
-/// challenge, so no key or session outlives the transaction.
+/// Libre 2 Gen2 NFC transactions. Every call reads the sensor attribute and a
+/// fresh challenge, so no key or session outlives the transaction.
 ///
 /// `random` returns the seven host-random bytes; production passes
 /// SecureRandom-derived bytes. The `nfc` transceiver is async because the
@@ -19,12 +19,32 @@ final class Libre2Gen2Nfc {
     private(set) var lastFailure: String? = nil
 
     private let nfc: ([UInt8]) async -> [UInt8]?
-    private let random: () -> [UInt8]
-    private var reportedRootSlot = 0
+    private let random: () -> [UInt8]?
+    private var reportedRootSlot: Int?
+    private(set) var reportedSensorState: LibreSensorState = .unknown
 
-    init(nfc: @escaping ([UInt8]) async -> [UInt8]?, random: @escaping () -> [UInt8]) {
+    init(nfc: @escaping ([UInt8]) async -> [UInt8]?, random: @escaping () -> [UInt8]?) {
         self.nfc = nfc
         self.random = random
+    }
+
+    /// Reads the sensor state byte (root-slot attribute 0x22) without opening an
+    /// authenticated session. Lets the scan flow decide, like JugglucoNG's
+    /// ScanNfcV, whether a not-yet-started sensor needs the explicit start
+    /// (activate) command before streaming is requested.
+    func probeSensorState(_ uid: [UInt8]) async -> LibreSensorState {
+        guard uid.count >= 8 else {
+            return .unknown
+        }
+        guard let reply = await nfc([2, 0xA1, uid[6], Libre2Gen2Protocol.cmdReadRootSlot]),
+              good(reply, command: Libre2Gen2Protocol.cmdReadRootSlot),
+              let stateByte = reply.first else {
+            return .unknown
+        }
+        let state = LibreSensorState(stateByte: stateByte)
+        reportedSensorState = state
+        NSLog("[GEN2-DIAG] probeSensorState stateByte=0x%02x state=%@", stateByte, state.description)
+        return state
     }
 
     /// Gen2 activation of a new sensor.
@@ -47,7 +67,7 @@ final class Libre2Gen2Nfc {
                     streamPrefix: exchange.streamPrefix,
                     salt: exchange.salt,
                     extra: Array(payload[6..<9]),
-                    storedRootSlot: self?.reportedRootSlot ?? 0),
+                    storedRootSlot: self?.reportedRootSlot),
                 bleAddress: Array(payload[0..<6]))
         }
     }
@@ -59,22 +79,34 @@ final class Libre2Gen2Nfc {
         }
         return await withExchange(uid: uid, command: Libre2Gen2Protocol.cmdAuthenticate) { [weak self] exchange, reply in
             guard exchange.acceptAuthentication(reply) else {
+                NSLog("[GEN2-DIAG] FRAM authentication rejected: replyBytes=%d", reply.count)
                 self?.fail("FRAM authentication rejected")
                 return nil
             }
-            return await self?.readBlocks(exchange: exchange, offset: offset, length: length)
+            guard let fram = await self?.readBlocks(exchange: exchange, offset: offset, length: length) else {
+                let reason = self?.lastFailure ?? "FRAM block read/decrypt failed"
+                NSLog("[GEN2-DIAG] FRAM read failed: offset=%d length=%d reason=%@", offset, length, reason)
+                return nil
+            }
+            NSLog("[GEN2-DIAG] FRAM read succeeded: offset=%d length=%d", offset, fram.count)
+            return fram
         }
     }
 
     // MARK: - Private
 
-    /// Replies with a status byte whose bit 0 is set, or that is empty, are bad.
-    private func good(_ reply: [UInt8]?) -> Bool {
+    /// The CoreNFC transceiver returns response Data separately from
+    /// `responseFlags`, so `reply` contains protocol bytes, not ISO15693 flags.
+    /// Command-specific parsers validate each payload (including challenge CRC).
+    private func good(_ reply: [UInt8]?, command: UInt8) -> Bool {
         guard let reply, !reply.isEmpty else { return false }
-        // RU Libre 2 Gen2 частный случай: сенсор отвечает 0x2B (bit 0 set) на
-        // root slot read / challenge / enable streaming, но это OK для него.
-        if reply[0] == 0x2B { return true }
-        return (reply[0] & 1) == 0
+        if command == Libre2Gen2Protocol.cmdReadRootSlot {
+            // DiaBLE identifies 0x22's 6-byte payload as readAttribute and
+            // decodes byte 0 as SensorState. It does not use this reply as a
+            // root-slot value.
+            return reply.count == 6
+        }
+        return !reply.isEmpty
     }
 
     @discardableResult
@@ -85,26 +117,49 @@ final class Libre2Gen2Nfc {
         return false
     }
 
-    /// Reads the root slot and a fresh challenge, then runs one authenticated
-    /// command. `onReply` gets the exchange and the reply without the status byte.
+    /// attribute and a fresh challenge, then runs one authenticated
+    /// command. `onReply` receives the protocol response Data unchanged.
     private func withExchange<T>(uid: [UInt8], command: UInt8, onReply: @escaping (Libre2Gen2Exchange, [UInt8]) async -> T?) async -> T? {
         lastFailure = nil
         guard uid.count >= 8 else {
             fail("short UID")
             return nil
         }
-        let slotReply = await nfc([2, 0xA1, uid[6], Libre2Gen2Protocol.cmdReadRootSlot])
-        guard good(slotReply), (slotReply?.count ?? 0) >= 5 else {
-            fail("root slot read failed")
+        guard let hostRandom = random(), hostRandom.count == Libre2Gen2Protocol.randomBytes else {
+            fail("secure random generation failed")
             return nil
         }
-        reportedRootSlot = Int(slotReply![3]) | (Int(slotReply![4]) << 8)
-        guard let rootSlot = Libre2Gen2Protocol.usableRootSlot(reportedRootSlot) else {
-            fail("unsupported root slot \(reportedRootSlot)")
+        reportedRootSlot = nil
+        let attributeReply = await nfc([2, 0xA1, uid[6], Libre2Gen2Protocol.cmdReadRootSlot])
+        let attributeHex = attributeReply?.map { String(format: "%02x", $0) }.joined(separator: " ") ?? "<nil>"
+        let attributeLength = attributeReply?.count ?? 0
+        guard let attributeReply else {
+            fail("read attribute failed")
             return nil
         }
+        guard good(attributeReply, command: Libre2Gen2Protocol.cmdReadRootSlot), let stateByte = attributeReply.first else {
+            NSLog("[GEN2-DIAG] readAttribute 0x22 invalid reply length=%d bytes=[%@]", attributeLength, attributeHex)
+            fail("read attribute failed")
+            return nil
+        }
+        reportedSensorState = LibreSensorState(stateByte: stateByte)
+        NSLog("[GEN2-DIAG] readAttribute 0x22 bytes=%d raw=[%@] stateByte=0x%02x state=%@", attributeLength, attributeHex, stateByte, reportedSensorState.description)
+
+        // Root-slot discovery is not defined by DiaBLE's experimental iOS
+        // implementation. Do not decode the attribute response as a slot.
+        let rootSlot = Libre2Gen2Protocol.defaultRootSlot
+        reportedRootSlot = nil
+
         let challengeReply = await nfc([2, 0xA1, uid[6], Libre2Gen2Protocol.cmdReadChallenge])
-        guard good(challengeReply) else {
+        // Juggluco's transceiver returns the raw ISO15693 reply, including its
+        // first transport status byte. CoreNFC's sendRequest callback returns
+        // response Data after that status has been separated into responseFlags.
+        // Therefore do not apply the Android [1...] slice to challenge bytes.
+        guard good(challengeReply, command: Libre2Gen2Protocol.cmdReadChallenge), (challengeReply?.count ?? 0) == Libre2Gen2Protocol.nfcChallengeBytes else {
+            fail("challenge read failed")
+            return nil
+        }
+        guard let challenge = challengeReply else {
             fail("challenge read failed")
             return nil
         }
@@ -115,17 +170,16 @@ final class Libre2Gen2Nfc {
         defer {
             exchange.close()
         }
-        let hostRandom = random()
-        guard let request = exchange.buildNfcRequest(command: command, challenge: Array(challengeReply![1...]), random: hostRandom) else {
+        guard let request = exchange.buildNfcRequest(command: command, challenge: challenge, random: hostRandom) else {
             fail("challenge rejected")
             return nil
         }
         let reply = await nfc(request)
-        guard good(reply) else {
+        guard let reply, good(reply, command: command) else {
             fail("command 0x\(String(command, radix: 16)) got no reply")
             return nil
         }
-        return await onReply(exchange, Array(reply![1...]))
+        return await onReply(exchange, reply)
     }
 
     private func readBlocks(exchange: Libre2Gen2Exchange, offset: Int, length: Int) async -> [UInt8]? {
@@ -142,9 +196,10 @@ final class Libre2Gen2Nfc {
             let bytes = count * Libre2Gen2Protocol.blockBytes
             let reply = await nfc([2, 0xA1, 7, Libre2Gen2Protocol.cmdReadBlocks,
                             UInt8((firstBlock + block) & 0xFF), UInt8((count - 1) & 0xFF)])
-            // Status byte plus the same 8 framing bytes as other replies.
-            let header = 1 + Libre2Gen2Protocol.nfcReplyHeaderBytes
-            guard good(reply), (reply?.count ?? 0) >= header + bytes else {
+            // CoreNFC keeps the ISO15693 status byte in responseFlags, so the
+            // reply Data carries only the same 8 framing bytes as other replies.
+            let header = Libre2Gen2Protocol.nfcReplyHeaderBytes
+            guard good(reply, command: Libre2Gen2Protocol.cmdReadBlocks), (reply?.count ?? 0) == header + bytes else {
                 fail("read blocks \(firstBlock + block) failed")
                 return nil
             }

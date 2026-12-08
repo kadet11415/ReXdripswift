@@ -4,6 +4,7 @@ import OSLog
 
 #if canImport(CoreNFC)
 @preconcurrency import CoreNFC
+import Security
 
 // source : https://github.com/gui-dos/DiaBLE/tree/master/DiaBLE
 
@@ -32,17 +33,55 @@ fileprivate enum Subcommand: UInt8, CustomStringConvertible {
 
 // MARK: - Async CoreNFC helpers (avoid capturing self inside SDK callbacks)
 
-fileprivate func customCommandAsync(tag: NFCISO15693Tag, requestFlags: NFCISO15693RequestFlag = .highDataRate, code: Int, params: Data) async throws -> Data {
-    try await withCheckedThrowingContinuation { cont in
-        tag.customCommand(requestFlags: requestFlags, customCommandCode: code, customRequestParameters: params) { response, error in
-            if let error = error {
-                cont.resume(throwing: error)
-            } else {
-                cont.resume(returning: response)
+    /// Send exact Gen2 bytes with CoreNFC's raw ISO15693 API. Frame format is
+    /// [length, command, data...]; `sendRequest` receives command and data separately.
+    private func sendGen2RawFrameAsync(tag: NFCISO15693Tag, frame: [UInt8], requestFlags: Int = Int(NFCISO15693RequestFlag.highDataRate.rawValue), log: OSLog?) async throws -> Data {
+        guard frame.count >= 2, Int(frame[0]) == frame.count - 1 else {
+            throw NSError(domain: "LibreNFC", code: -1, userInfo: [NSLocalizedDescriptionKey: "Invalid Gen2 ISO15693 frame"])
+        }
+        guard #available(iOS 14.0, *) else {
+            throw NSError(domain: "LibreNFC", code: -2, userInfo: [NSLocalizedDescriptionKey: "Raw ISO15693 requests require iOS 14 or later"])
+        }
+        let commandCode = Int(frame[1])
+        let requestData = Data(frame.dropFirst(2))
+        if let log {
+            let requestHex = ([UInt8(requestFlags), UInt8(commandCode)] + Array(requestData))
+                .map { String(format: "%02x", $0) }.joined(separator: " ")
+            xdrip.trace("NFC Gen2 tx flags=%{public}@ cmd=%{public}@ data=[%{public}@]", log: log, category: ConstantsLog.categoryLibreNFC, type: .info, String(format: "%02x", requestFlags), String(format: "%02x", commandCode), requestHex)
+        }
+        return try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Data, Error>) in
+            tag.sendRequest(requestFlags: requestFlags, commandCode: commandCode, data: requestData) { result in
+                switch result {
+                case .success((let responseFlags, let response)):
+                    let bytes = Array(response ?? Data())
+                    if let log {
+                        let hex = bytes.map { String(format: "%02x", $0) }.joined(separator: " ")
+                        xdrip.trace("NFC Gen2 rx flags=%{public}@ bytes=%{public}@ length=%{public}@", log: log, category: ConstantsLog.categoryLibreNFC, type: .info, String(format: "%02x", Int(responseFlags.rawValue)), hex, bytes.count.description)
+                    }
+                    cont.resume(returning: Data(bytes))
+                case .failure(let error):
+                    if let log {
+                        let nsError = error as NSError
+                        xdrip.trace("NFC Gen2 transport error domain=%{public}@ code=%{public}@ message=%{public}@", log: log, category: ConstantsLog.categoryLibreNFC, type: .error, nsError.domain, nsError.code.description, error.localizedDescription)
+                    }
+                    cont.resume(throwing: error)
+                }
             }
         }
     }
-}
+
+    fileprivate func customCommandAsync(tag: NFCISO15693Tag, requestFlags: NFCISO15693RequestFlag = .highDataRate, code: Int, params: Data, log: OSLog? = nil) async throws -> Data {
+        if code == 0xA1, params.first == 0x07 {
+            let frame = [UInt8(params.count + 1), UInt8(code)] + Array(params)
+            return try await sendGen2RawFrameAsync(tag: tag, frame: frame, requestFlags: Int(requestFlags.rawValue), log: log)
+        }
+        return try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Data, Error>) in
+            tag.customCommand(requestFlags: requestFlags, customCommandCode: code, customRequestParameters: params) { response, error in
+                if let error { cont.resume(throwing: error) }
+                else { cont.resume(returning: response) }
+            }
+        }
+    }
 
 fileprivate func readMultipleBlocksAsync(tag: NFCISO15693Tag, requestFlags: NFCISO15693RequestFlag = [.highDataRate, .address], blockRange: NSRange) async throws -> [Data] {
     try await withCheckedThrowingContinuation { cont in
@@ -244,6 +283,10 @@ class LibreNFC: NSObject, NFCTagReaderSessionDelegate {
             xdrip.trace("NFC:     - tag response OK, now let's get systemInfo and patchInfo", log: self.log, category: ConstantsLog.categoryLibreNFC, type: .info)
             requestedRetry = 0
 
+            // Skip the Android-only 0xA1+07 inventory/timing exchange here.
+            // CoreNFC reports Tag connection lost on this vendor-specific frame;
+            // proceed with CoreNFC's patchInfo/systemInfo transactions instead.
+
             // Get systemInfo + patchInfo with retries
             while true {
                 do {
@@ -257,6 +300,14 @@ class LibreNFC: NSObject, NFCTagReaderSessionDelegate {
                     }
 
                     systemInfo = try await tag.systemInfo(requestFlags: .highDataRate)
+                    // Diagnostic: log IC reference / raw system info. The Apple
+                    // forums report (June 2025) that CoreNFC silently rejects
+                    // customCommand() with "Tag connection lost" on ISO 15693
+                    // tags reporting ICRef = 0x01 (older chips), while the same
+                    // frames work on Android. We need to know this sensor's
+                    // ICRef to confirm we are hitting that limitation.
+                    let sysInfoStr = String(format: "icRef=0x%02x afi=0x%06x dsfi=0x%02x blocks=%d blockSize=%d", systemInfo.icReference, systemInfo.applicationFamilyIdentifier, systemInfo.dataStorageFormatIdentifier, systemInfo.totalBlocks, systemInfo.blockSize)
+                    xdrip.trace("NFC:     systemInfo OK: %{public}@", log: self.log, category: ConstantsLog.categoryLibreNFC, type: .info, sysInfoStr)
                     if requestedRetry == 0 {
                         xdrip.trace("NFC:     getting tag sytemInfo", log: self.log, category: ConstantsLog.categoryLibreNFC, type: .info)
                     } else {
@@ -290,6 +341,23 @@ class LibreNFC: NSObject, NFCTagReaderSessionDelegate {
             }
 
             xdrip.trace("NFC:     systemInfo and patchInfo retrieved. Let's try and process them.", log: self.log, category: ConstantsLog.categoryLibreNFC, type: .info)
+
+            let sensorUID = Data(tag.identifier.reversed())
+            guard patchInfo.count >= 6 else {
+                xdrip.trace("NFC: received patchInfo has length < 6", log: self.log, category: ConstantsLog.categoryLibreNFC, type: .info)
+                session.invalidate(errorMessage: TextsLibreNFC.nfcErrorMessageScanFailed)
+                return
+            }
+
+            self.libreNFCDelegate?.received(sensorUID: sensorUID, patchInfo: patchInfo)
+            self.traceSensorUID(sensorUID: sensorUID)
+            self.tracePatchInfo(patchInfo: patchInfo)
+
+            if LibreSensorType.securityGeneration(info: patchInfo) == 2 {
+                await self.processGen2Nfc(tag: tag, session: session, firstTag: firstTag, sensorUID: sensorUID, patchInfo: patchInfo)
+                session.invalidate()
+                return
+            }
 
             // Read FRAM blocks
             for i in 0 ..< requests {
@@ -331,16 +399,6 @@ class LibreNFC: NSObject, NFCTagReaderSessionDelegate {
             self.traceMemorySize(systemInfo: systemInfo)
             self.traceBlockSize(systemInfo: systemInfo)
 
-            let sensorUID = Data(tag.identifier.reversed())
-            guard patchInfo.count >= 6 else {
-                xdrip.trace("NFC: received patchInfo has length < 6", log: self.log, category: ConstantsLog.categoryLibreNFC, type: .info)
-                session.invalidate(errorMessage: TextsLibreNFC.nfcErrorMessageScanFailed)
-                return
-            }
-
-            self.libreNFCDelegate?.received(sensorUID: sensorUID, patchInfo: patchInfo)
-            self.traceSensorUID(sensorUID: sensorUID)
-            self.tracePatchInfo(patchInfo: patchInfo)
             self.libreNFCDelegate?.received(fram: fram)
 
             // Enable streaming
@@ -656,6 +714,133 @@ class LibreNFC: NSObject, NFCTagReaderSessionDelegate {
         parameters += d
         
         return NFCCommand(code: 0xA1, parameters: parameters)
+    }
+
+    /// Gen2 (Speck) NFC enable-streaming. The sensor returns the 10- or 12-byte
+    /// provisioning record and its BLE address; both are persisted for the BLE
+    /// login. On failure, the delegate is told the streaming was not enabled.
+    ///
+    /// The Gen2 driver's `nfc` transceiver is bridged onto the completion-based
+    /// CoreNFC `customCommand`: the request frame is `[len, code, params...]`,
+    /// where CoreNFC takes `code` and `params` (it adds the length prefix itself)
+    /// and returns the reply exactly as the sensor sends it (`[status, ...]` for
+    /// the Gen2 commands).
+    private func processGen2Nfc(tag: NFCISO15693Tag, session: NFCTagReaderSession, firstTag: NFCTag, sensorUID: Data, patchInfo: Data) async {
+        let driver = Libre2Gen2Nfc(nfc: { frame in
+            guard frame.count >= 2 else { return nil }
+            let code = frame[1]
+            let params = Array(frame[2...])
+            let codeHex = "0x" + String(code, radix: 16)
+            let paramsHex = params.map { String(format: "%02x", $0) }.joined(separator: " ")
+            for attempt in 0..<5 {
+                do {
+                    let data = try await customCommandAsync(tag: tag, code: Int(code), params: Data(params), log: self.log)
+                    let replyHex = data.map { String(format: "%02x", $0) }.joined(separator: " ")
+                    xdrip.trace("NFC Gen2 raw: code=%{public}@ params=[%{public}@] attempt=%{public}@ -> reply=[%{public}@]", log: self.log, category: ConstantsLog.categoryLibreNFC, type: .info, codeHex, paramsHex, attempt.description, replyHex)
+                    return Array(data)
+                } catch {
+                    let nsError = error as NSError
+                    let isTagLost = nsError.domain == "NFCError" && nsError.code == 100
+                    xdrip.trace("NFC Gen2 raw: code=%{public}@ params=[%{public}@] attempt=%{public}@ failed: %{public}@", log: self.log, category: ConstantsLog.categoryLibreNFC, type: .error, codeHex, paramsHex, attempt.description, error.localizedDescription)
+                    guard isTagLost, attempt < 4 else { return nil }
+                    do {
+                        try await session.connect(to: firstTag)
+                    } catch {
+                        xdrip.trace("NFC Gen2 reconnect failed: %{public}@", log: self.log, category: ConstantsLog.categoryLibreNFC, type: .error, error.localizedDescription)
+                    }
+                    try? await Task.sleep(nanoseconds: 200_000_000)
+                }
+            }
+            return nil
+        }, random: { self.gen2Random7() })
+
+        // Keep the sensor close throughout the scan. If a keepalive is used for
+        // tracing, never let its failure be silently followed by auth frames.
+        for attempt in 0..<3 {
+            do {
+                _ = try await customCommandAsync(tag: tag, code: 0xA1, params: Data([0x07]))
+                xdrip.trace("NFC Gen2 keepalive %{public}@ succeeded", log: self.log, category: ConstantsLog.categoryLibreNFC, type: .info, (attempt + 1).description)
+            } catch {
+                let nsError = error as NSError
+                guard nsError.domain == "NFCError", nsError.code == 100 else {
+                    xdrip.trace("NFC Gen2 keepalive failed: %{public}@", log: self.log, category: ConstantsLog.categoryLibreNFC, type: .error, error.localizedDescription)
+                    self.libreNFCDelegate?.streamingEnabled(successful: false)
+                    return
+                }
+                do {
+                    try await session.connect(to: firstTag)
+                } catch {
+                    xdrip.trace("NFC Gen2 keepalive reconnect failed: %{public}@", log: self.log, category: ConstantsLog.categoryLibreNFC, type: .error, error.localizedDescription)
+                    self.libreNFCDelegate?.streamingEnabled(successful: false)
+                    return
+                }
+            }
+        }
+
+        // JugglucoNG (ScanNfcV -> AlgNfcV) starts a not-yet-started sensor before
+        // requesting streaming: a brand-new Gen2 sensor stays silent over BLE until
+        // its start command runs. Branch on the state byte: only new/starting
+        // sensors get activate(); ready/expired keep the old no-activation path.
+        let sensorState = await driver.probeSensorState(Array(sensorUID))
+        switch sensorState {
+        case .notYetStarted, .starting:
+            xdrip.trace("NFC: Gen2 sensor state=%{public}@; sending start (activate) before enableStreaming", log: self.log, category: ConstantsLog.categoryLibreNFC, type: .info, sensorState.description)
+            guard await driver.activate(uid: Array(sensorUID)) else {
+                xdrip.trace("NFC: gen2 activate failed: %{public}@", log: self.log, category: ConstantsLog.categoryLibreNFC, type: .error, driver.lastFailure ?? "?")
+                self.libreNFCDelegate?.streamingEnabled(successful: false)
+                return
+            }
+        default:
+            break
+        }
+
+        guard let grant = await driver.enableStreaming(uid: Array(sensorUID)) else {
+            xdrip.trace("NFC: gen2 enable streaming failed: %{public}@", log: self.log, category: ConstantsLog.categoryLibreNFC, type: .error, driver.lastFailure ?? "?")
+            self.libreNFCDelegate?.streamingEnabled(successful: false)
+            return
+        }
+
+        // Read and validate the active sensor's persisted FRAM before reporting NFC
+        // success or starting BLE. This sensor is already running in LibreLink:
+        // never send activation here or synthesize a fresh MESS state on failure.
+        guard let fram = await driver.readFram(uid: Array(sensorUID), offset: 0, length: 344) else {
+            xdrip.trace("NFC: Gen2 FRAM read failed: %{public}@", log: self.log, category: ConstantsLog.categoryLibreNFC, type: .error, driver.lastFailure ?? "unknown failure")
+            self.libreNFCDelegate?.streamingEnabled(successful: false)
+            return
+        }
+        guard fram.count == Libre2Gen2Pipeline.framSize else {
+            xdrip.trace("NFC: Gen2 FRAM invalid length=%{public}@ expected=%{public}@", log: self.log, category: ConstantsLog.categoryLibreNFC, type: .error, fram.count.description, Libre2Gen2Pipeline.framSize.description)
+            self.libreNFCDelegate?.streamingEnabled(successful: false)
+            return
+        }
+        self.libreNFCDelegate?.received(fram: Data(fram))
+        guard let state = UserDefaults.standard.libre2Gen2State,
+              state.count == Libre2Gen2Pipeline.stateSize else {
+            xdrip.trace("NFC: Gen2 state construction failed after FRAM read; state missing or invalid size", log: self.log, category: ConstantsLog.categoryLibreNFC, type: .error)
+            self.libreNFCDelegate?.streamingEnabled(successful: false)
+            return
+        }
+
+        // Provisioning is only committed once the sensor's active FRAM has been
+        // authenticated, decoded and converted into a valid numeric state.
+        UserDefaults.standard.libre2Gen2Provisioning = Data(grant.provisioning.toBytes())
+        let macAddress = Data(grant.bleAddress).hexEncodedString().uppercased()
+        self.macAddress = macAddress
+        self.serialNumber = LibreSensorSerialNumber(withUID: sensorUID, with: LibreSensorType.type(patchInfo: patchInfo.hexEncodedString()))?.serialNumber ?? "unknown"
+        self.nfcScanSuccessful = true
+        self.libreNFCDelegate?.streamingEnabled(successful: true)
+
+        xdrip.trace("NFC: Gen2 FRAM initialized; bytes=%{public}@ stateBytes=%{public}@. Streaming enabled, provisioning=%{public}@, mac=%{public}@", log: self.log, category: ConstantsLog.categoryLibreNFC, type: .info, fram.count.description, state.count.description, Data(grant.provisioning.toBytes()).hexEncodedString(), macAddress)
+    }
+
+    /// Seven cryptographically-secure random bytes for the Gen2 driver.
+    private func gen2Random7() -> [UInt8]? {
+        var bytes = [UInt8](repeating: 0, count: Libre2Gen2Protocol.randomBytes)
+        guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else {
+            xdrip.trace("NFC Gen2: secure random generation failed", log: self.log, category: ConstantsLog.categoryLibreNFC, type: .error)
+            return nil
+        }
+        return bytes
     }
     
     /// this just centralises the system sound that we will fire every time we scan the sensor in each loop.

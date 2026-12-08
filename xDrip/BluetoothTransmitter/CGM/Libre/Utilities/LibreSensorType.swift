@@ -10,6 +10,10 @@ public enum LibreSensorType: String {
     
     case libre2 = "9D"
     
+    /// RU Libre 2 (Gen2, Speck): patch-info first byte 0x2B. Processing matches
+    /// Libre 2 EU; the user-facing label is region-specific ("Libre 2 RU").
+    case libre2RU = "2B"
+    
     case libre2C5 = "C5"
     
     case libre2C6 = "C6" // EU Libre 2 Plus (May 2024)
@@ -36,6 +40,9 @@ public enum LibreSensorType: String {
             
         case .libre2:
             return "Libre 2 EU"
+            
+        case .libre2RU:
+            return "Libre 2 RU"
             
         case .libre2C5:
             return "Libre 2 EU C5"
@@ -65,7 +72,7 @@ public enum LibreSensorType: String {
     /// True when the sensor's FRAM uses the Libre 2 encryption handled by PreLibre2.
     var requiresLibre2Decryption: Bool {
         switch self {
-        case .libre2, .libre2C5, .libre2C6, .libre27F, .libre27FNonPlus, .libreUS, .libreUSE6:
+        case .libre2, .libre2RU, .libre2C5, .libre2C6, .libre27F, .libre27FNonPlus, .libreUS, .libreUSE6:
             return true
 
         case .libre1, .libre1A2, .libreProH:
@@ -162,9 +169,10 @@ public enum LibreSensorType: String {
             return .libre2
             
         case 0x2B:
-            // RU Libre 2 (Gen2, Speck) частный случай: 1-й байт patchInfo = 0x2B,
-            // 3-й = 0x39 (по securityGeneration -> Gen2). Лечим как обычный Libre 2 EU.
-            return .libre2
+            // RU Libre 2 (Gen2, Speck): 1-й байт patchInfo = 0x2B,
+            // 3-й = 0x39 (по securityGeneration -> Gen2). Обработка как
+            // у Libre 2 EU, но собственный тип ради UI-лейбла "Libre 2 RU".
+            return .libre2RU
             
         case 0xC5:
             return .libre2C5 // new Libre 2 EU type (May 2023)
@@ -228,7 +236,7 @@ public enum LibreSensorType: String {
         case .libre1A2:
             return 14.5
 
-        case .libre2, .libre2C5, .libre27FNonPlus:
+        case .libre2, .libre2RU, .libre2C5, .libre27FNonPlus:
             return 14.5
             
         case .libre2C6, .libre27F:

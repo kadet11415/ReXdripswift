@@ -348,6 +348,12 @@ class BluetoothTransmitter: NSObject, CBCentralManagerDelegate, CBPeripheralDele
     func getConnectionStatus() -> CBPeripheralState? {
         return peripheral?.state
     }
+
+    /// Returns the current CBPeripheral for subclass protocol callbacks on centralQueue.
+    final var activePeripheralForCallback: CBPeripheral? {
+        assertOnCentral()
+        return peripheral
+    }
     
     /// disconnect the device (reconnect policy unchanged, see `disconnectAndForget()` to disable)
     func disconnect() {

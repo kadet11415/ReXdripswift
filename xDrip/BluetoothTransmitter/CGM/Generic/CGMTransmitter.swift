@@ -424,6 +424,9 @@ enum CGMTransmitterType:String, CaseIterable {
             return "Libre 3/3 Plus"
 
         case .Libre2:
+            if LibreSensorType.type(patchInfo: UserDefaults.standard.librePatchInfo?.hexEncodedString().uppercased()) == .libre2RU {
+                return "Libre 2 RU"
+            }
             if let activeSensorMaxSensorAgeInDays = UserDefaults.standard.activeSensorMaxSensorAgeInDays, activeSensorMaxSensorAgeInDays >= 15 {
                 return "Libre 2 Plus EU"
             } else {

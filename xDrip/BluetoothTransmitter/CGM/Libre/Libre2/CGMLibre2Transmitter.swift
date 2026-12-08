@@ -42,6 +42,10 @@ class CGMLibre2Transmitter: BluetoothTransmitter, CGMTransmitter {
     /// link has nothing to act on. nil when this is not a Gen2 sensor or the
     /// login has not started.
     private var gen2BleLogin: Libre2Gen2BleLogin?
+    /// Saved-key reconnect (JugglucoNG USE_SAVED_KEY): pending F002 BOND read.
+    private var gen2BondReadPending = false
+    private var gen2BondCandidates: [Data] = []
+    private var gen2ReceiveCharacteristic: CBCharacteristic?
 
     /// The Gen2 login handshake state, advanced as the F001 (BLELogin)
     /// challenge/response exchange progresses.
@@ -167,6 +171,10 @@ class CGMLibre2Transmitter: BluetoothTransmitter, CGMTransmitter {
         return .nfcScanNeeded
     }
 
+    override func shouldSetNotifyValueInline() -> Bool {
+        isGen2()
+    }
+
     override func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         super.centralManager(central, didConnect: peripheral)
         
@@ -197,40 +205,78 @@ class CGMLibre2Transmitter: BluetoothTransmitter, CGMTransmitter {
         }
     }
 
+    override func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
+        super.peripheral(peripheral, didUpdateNotificationStateFor: characteristic, error: error)
+        guard peripheral === activePeripheralForCallback else { return }
+        trace(
+            "Libre 2 notification state: characteristic=%{public}@, isNotifying=%{public}@, errorDomain=%{public}@, errorCode=%{public}@",
+            log: log,
+            category: ConstantsLog.categoryCGMLibre2,
+            type: error == nil && characteristic.isNotifying ? .info : .error,
+            characteristic.uuid.uuidString,
+            characteristic.isNotifying.description,
+            (error as NSError?)?.domain ?? "none",
+            String((error as NSError?)?.code ?? 0)
+        )
+    }
+
+    override func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        guard peripheral === activePeripheralForCallback else { return }
+        let nsError = error as NSError?
+        trace(
+            "Libre 2 BLE disconnected: state=%{public}@, errorDomain=%{public}@, errorCode=%{public}@, description=%{public}@",
+            log: log,
+            category: ConstantsLog.categoryCGMLibre2,
+            type: error == nil ? .info : .error,
+            String(peripheral.state.description()),
+            nsError?.domain ?? "none",
+            String(nsError?.code ?? 0),
+            nsError?.localizedDescription ?? "none"
+        )
+        gen2BleLogin?.close()
+        gen2BleLogin = nil
+        gen2LoginState = .expectingChallenge
+        frameAssembler.reset()
+        super.centralManager(central, didDisconnectPeripheral: peripheral, error: error)
+    }
+
     override func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
+        guard peripheral === activePeripheralForCallback else { return }
         super.peripheral(peripheral, didUpdateValueFor: characteristic, error: error)
-        
-        if let value = characteristic.value {
-            // Gen2 carries the challenge/reply on F001 (BLELogin) and the 46-byte
-            // frames on F002 (CompositeRawData); Gen1 only streams F002.
-            let isLogin = characteristic.uuid == CBUUID(string: CBUUID_WriteCharacteristic_Libre2)
-            let isFrame = characteristic.uuid == CBUUID(string: CBUUID_ReceiveCharacteristic_Libre2)
-            
-            if isGen2() {
-                if isLogin {
-                    processGen2LoginPart(Array(value))
-                } else if isFrame {
-                    processValueGen2(value)
-                }
-            } else {
-                guard let libreSensorUID = UserDefaults.standard.libreSensorUID else {
-                    trace("in peripheral didUpdateValueFor but libreSensorUID is not known, no further processing", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info)
+        if let error {
+            trace("Libre 2 value callback failed: characteristic=%{public}@, error=%{public}@ (domain=%{public}@, code=%{public}@)", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error, characteristic.uuid.uuidString, error.localizedDescription, (error as NSError?)?.domain ?? "-", (error as NSError?)?.code.description ?? "-")
+            return
+        }
+        guard let value = characteristic.value else {
+            trace("Libre 2 value callback had nil data: characteristic=%{public}@", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error, characteristic.uuid.uuidString)
+            return
+        }
+        // Gen2 carries the challenge/reply on F001 and frames on F002.
+        let isLogin = characteristic.uuid == CBUUID(string: CBUUID_WriteCharacteristic_Libre2)
+        let isFrame = characteristic.uuid == CBUUID(string: CBUUID_ReceiveCharacteristic_Libre2)
+        if isGen2() {
+            if isLogin {
+                processGen2LoginPart(Array(value))
+            } else if isFrame {
+                if gen2BondReadPending, value.count == 17 {
+                    handleGen2BondReply(value)
                     return
                 }
-                processValue(value: value, sensorUID: libreSensorUID)
+                trace("gen2 raw F002 fragment: bytes=%{public}@", log: log, category: ConstantsLog.categoryCGMLibre2, type: .debug, String(value.count))
+                processValueGen2(value)
             }
-        } else {
-            trace("in peripheral didUpdateValueFor, value is nil, no further processing", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error)
+        } else if isFrame, let libreSensorUID = UserDefaults.standard.libreSensorUID {
+            processValue(value: value, sensorUID: libreSensorUID)
         }
     }
     
     override func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
         super.peripheral(peripheral, didDiscoverCharacteristicsFor: service, error: error)
 
-        guard
-            error == nil,
-            service.characteristics?.contains(where: { $0.uuid == CBUUID(string: CBUUID_WriteCharacteristic_Libre2) }) == true,
-            service.characteristics?.contains(where: { $0.uuid == CBUUID(string: CBUUID_ReceiveCharacteristic_Libre2) }) == true
+        guard peripheral === activePeripheralForCallback,
+              error == nil,
+              service.characteristics?.contains(where: { $0.uuid == CBUUID(string: CBUUID_WriteCharacteristic_Libre2) }) == true,
+              service.characteristics?.contains(where: { $0.uuid == CBUUID(string: CBUUID_ReceiveCharacteristic_Libre2) }) == true
         else { return }
         
         // there should be already stored a value for libreSensorUID in the userdefaults at this moment, otherwise processing is not possible
@@ -263,11 +309,14 @@ class CGMLibre2Transmitter: BluetoothTransmitter, CGMTransmitter {
             // Gen2 needs the BLELogin (F001) characteristic to exchange the
             // challenge and reply.
             let loginCharacteristic = service.characteristics?.first { $0.uuid == CBUUID(string: CBUUID_WriteCharacteristic_Libre2) }
-            if let loginCharacteristic {
-                startGen2Login(loginCharacteristic: loginCharacteristic)
-            } else {
-                trace("gen2 login cannot start: BLELogin (F001) characteristic not found", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error)
+            let receiveCharacteristic = service.characteristics?.first { $0.uuid == CBUUID(string: CBUUID_ReceiveCharacteristic_Libre2) }
+            guard let loginCharacteristic, let receiveCharacteristic else {
+                trace("gen2 login cannot start: F001 or F002 characteristic unavailable", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error)
+                return
             }
+            startGen2Login(loginCharacteristic: loginCharacteristic, receiveCharacteristic: receiveCharacteristic)
+            attemptGen2SavedKeyRead(peripheral: peripheral, receiveCharacteristic: receiveCharacteristic)
+            probeGen2ReadPermissions(peripheral: peripheral, service: service)
         } else {
             UserDefaults.standard.libreActiveSensorUnlockCount += 1
 
@@ -444,12 +493,30 @@ class CGMLibre2Transmitter: BluetoothTransmitter, CGMTransmitter {
 
     // MARK: - Gen2 (Speck) login and frames
 
-    /// True when the stored patch info identifies a Gen2 (Speck) sensor. The
-    /// generation is derived from the type byte of the 6-byte info (l2ru.md §2.3);
-    /// it is stable for the life of the scanned sensor.
+    /// True when the stored patch info identifies a Gen2 (Speck) sensor.
+    /// The generation is derived from the patch-info type byte.
     private func isGen2() -> Bool {
         guard let info = UserDefaults.standard.librePatchInfo else { return false }
         return LibreSensorType.securityGeneration(info: info) == 2
+    }
+
+    private func restoreGen2NumericStateIfNeeded() {
+        guard isGen2() else { return }
+        let fram = UserDefaults.standard.libre2Gen2FRAM
+        let info = UserDefaults.standard.librePatchInfo
+        let built = Libre2Gen2Pipeline.restoreStateIfNeeded(
+            fram: fram.map { Array($0) },
+            info: info.map { Array($0) }
+        )
+        trace(
+            "gen2 numeric state restore: %{public}@, savedFRAMBytes=%{public}@, patchInfoBytes=%{public}@",
+            log: log,
+            category: ConstantsLog.categoryCGMLibre2,
+            type: built ? .info : .error,
+            built ? "ok" : "FAILED",
+            fram?.count.description ?? "nil",
+            info?.count.description ?? "nil"
+        )
     }
 
     /// Begins the Gen2 login for the current GATT link. Subscribes to the
@@ -457,7 +524,8 @@ class CGMLibre2Transmitter: BluetoothTransmitter, CGMTransmitter {
     /// security challenge. The challenge/reply then arrive on F001 and are
     /// handled in `processGen2LoginPart`; once authenticated, the 46-byte frames
     /// stream on F002 and are handled in `processValueGen2`.
-    private func startGen2Login(loginCharacteristic: CBCharacteristic) {
+    private func startGen2Login(loginCharacteristic: CBCharacteristic, receiveCharacteristic: CBCharacteristic) {
+        gen2ReceiveCharacteristic = receiveCharacteristic
         guard let uid = UserDefaults.standard.libreSensorUID, let record = UserDefaults.standard.libre2Gen2Provisioning else {
             trace("gen2 login cannot start: no stored ident or provisioning record (run the Gen2 NFC enable-streaming first)", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error)
             return
@@ -476,7 +544,124 @@ class CGMLibre2Transmitter: BluetoothTransmitter, CGMTransmitter {
         // Ask the sensor to send its security challenge (read-challenge command).
         _ = writeDataToPeripheral(data: Data([Libre2Gen2Protocol.cmdReadChallenge]), type: .withResponse)
 
+        // Experiment: JugglucoNG's F001 model writes the serial-derived 16-byte secret
+        // instead of a read-challenge command. Send it too and watch what the sensor answers.
+        if let serial = sensorSerialNumber, !serial.isEmpty {
+            let secret = SerialCrypto.deriveSecret(SerialCrypto.stripPrefix(serial))
+            trace("gen2 NG-model F001 write: snSecret=%{public}%", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info, Data(secret).hexEncodedString())
+            _ = writeDataToPeripheral(data: Data(secret), type: .withResponse)
+        }
+
         trace("gen2 login started: uid=%{public}@, record=%{public}@", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info, uid.hexEncodedString(), record.hexEncodedString())
+        scheduleGen2ChallengeRetry()
+    }
+
+    /// Diagnostic probe: attempt an ATT read on every characteristic of the
+    /// discovered service and log the refusal (domain/code). Tells us whether
+    /// F002's "Reading is not permitted" is a CoreBluetooth client-side
+    /// properties veto (never sent on the wire) or a server-side ATT refusal,
+    /// i.e. whether JugglucoNG's saved-key F002 read can ever work on iOS.
+    private func probeGen2ReadPermissions(peripheral: CBPeripheral, service: CBService) {
+        guard let characteristics = service.characteristics else { return }
+        for characteristic in characteristics {
+            trace("gen2 read probe: requesting read of %{public}@ (properties=0x%{public}@)", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info, characteristic.uuid.uuidString, String(characteristic.properties.rawValue, radix: 16))
+            peripheral.readValue(for: characteristic)
+        }
+        // Control: a spec-readable characteristic (Device Information 0x180A/0x2A29)
+        // on the same peripheral. If the control succeeds while F00x refuse, the
+        // veto is per-characteristic; if even the control refuses, something is
+        // wrong with the whole read path on iOS.
+        if let infoService = peripheral.services?.first(where: { $0.uuid == CBUUID(string: "180A") }),
+           let control = infoService.characteristics?.first {
+            trace("gen2 read probe: requesting read of control %{public}@ (properties=0x%{public}@)", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info, control.uuid.uuidString, String(control.properties.rawValue, radix: 16))
+            peripheral.readValue(for: control)
+        }
+    }
+
+    /// JugglucoNG USE_SAVED_KEY reconnect: the sensor answers a plain read of F002
+    /// with the 17-byte BOND vector; a CRC-8-valid decrypt yields the session key
+    /// with no F001 exchange, so a cold start reconnects without an NFC wake.
+    private func attemptGen2SavedKeyRead(peripheral: CBPeripheral, receiveCharacteristic: CBCharacteristic) {
+        trace("gen2 saved-key flow: attempting; serial=%{public}@, provisioning=%{public}@, readPending=%{public}@", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info, sensorSerialNumber ?? "<nil>", UserDefaults.standard.libre2Gen2Provisioning?.hexEncodedString() ?? "<nil>", gen2BondReadPending.description)
+        guard let serial = sensorSerialNumber, !serial.isEmpty else {
+            trace("gen2 saved-key flow: skipped, no serial known", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info)
+            return
+        }
+        guard let provisioning = Libre2Gen2Provisioning.parse(UserDefaults.standard.libre2Gen2Provisioning.map { Array($0) }) else {
+            trace("gen2 saved-key flow: skipped, provisioning record unparseable", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info)
+            return
+        }
+        guard let rootSlot = provisioning.rootSlot else {
+            trace("gen2 saved-key flow: skipped, provisioning has no usable root slot", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info)
+            return
+        }
+        var candidates: [Data] = []
+        if let persisted = UserDefaults.standard.libre2Gen2PairKey, persisted.count == 16 {
+            candidates.append(persisted)
+        }
+        candidates.append(Data(SerialCrypto.deriveSecret(SerialCrypto.stripPrefix(serial))))
+        gen2BondCandidates = candidates
+        gen2BondReadPending = true
+        trace("gen2 saved-key flow: reading F002 BOND vector (%{public}@ candidate key(s))", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info, candidates.count.description)
+        peripheral.readValue(for: receiveCharacteristic)
+    }
+
+    private func handleGen2BondReply(_ value: Data) {
+        gen2BondReadPending = false
+        trace("gen2 saved-key flow: F002 reply arrived, %{public}@ bytes", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info, value.hexEncodedString())
+        guard let serial = sensorSerialNumber, !serial.isEmpty,
+              let provisioning = Libre2Gen2Provisioning.parse(UserDefaults.standard.libre2Gen2Provisioning.map { Array($0) }),
+              let rootSlot = provisioning.rootSlot,
+              let uid = UserDefaults.standard.libreSensorUID,
+              let login = gen2BleLogin else {
+            trace("gen2 saved-key flow: BOND reply arrived but stored ident/patch info incomplete; staying on F001 login", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error)
+            return
+        }
+        let iv = SerialCrypto.deriveIV(SerialCrypto.stripPrefix(serial))
+        for candidate in gen2BondCandidates {
+            if let sessionKey = AESCFB.decryptBondData(value, pairKey: candidate, iv: iv) {
+                guard login.adoptSavedSessionKey(key: Array(sessionKey), streamPrefix: provisioning.streamPrefix, rootSlot: rootSlot, uid: Array(uid)) else {
+                    trace("gen2 saved-key flow: adopted exchange failed", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error)
+                    return
+                }
+                UserDefaults.standard.libre2Gen2PairKey = candidate
+                trace("gen2 saved-key flow: BOND vector decrypted, session key adopted; F001 login not required", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info)
+                return
+            }
+        }
+        trace("gen2 saved-key flow: BOND reply failed CRC for %{public}@ candidates; staying on F001 login", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error, gen2BondCandidates.count.description)
+    }
+
+    /// Cold-start race: on a restored GATT link the F001 notify registration can
+    /// confirm seconds after the challenge request was written, so the sensor's
+    /// first challenge notification lands while nothing is subscribed and is
+    /// lost. Re-ask for the challenge until the first F001 notification lands.
+    private var gen2ChallengeRetries = 0
+    private var gen2ChallengeRetryTimer: DispatchSourceTimer?
+
+    private func scheduleGen2ChallengeRetry() {
+        gen2ChallengeRetryTimer?.cancel()
+        gen2ChallengeRetries += 1
+        guard gen2ChallengeRetries <= 5 else { return }
+        let timer = DispatchSource.makeTimerSource(queue: DispatchQueue.main)
+        timer.schedule(deadline: .now() + 2.0)
+        timer.setEventHandler { [weak self] in
+            guard let self else { return }
+            self.gen2ChallengeRetryTimer?.cancel()
+            self.gen2ChallengeRetryTimer = nil
+            guard case .expectingChallenge = self.gen2LoginState else { return }
+            trace("gen2 challenge retry %{public}d (no F001 notification yet)", log: self.log, category: ConstantsLog.categoryCGMLibre2, type: .info, self.gen2ChallengeRetries.description)
+            _ = self.writeDataToPeripheral(data: Data([Libre2Gen2Protocol.cmdReadChallenge]), type: .withResponse)
+            self.scheduleGen2ChallengeRetry()
+        }
+        timer.resume()
+        gen2ChallengeRetryTimer = timer
+    }
+
+    private func cancelGen2ChallengeRetry() {
+        gen2ChallengeRetryTimer?.cancel()
+        gen2ChallengeRetryTimer = nil
+        gen2ChallengeRetries = 0
     }
 
     /// Handles one BLELogin (F001) notification during the Gen2 login: the
@@ -487,6 +672,8 @@ class CGMLibre2Transmitter: BluetoothTransmitter, CGMTransmitter {
             trace("gen2 login part received but no login object, discarding", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error)
             return
         }
+        cancelGen2ChallengeRetry()
+        trace("gen2 F001 notification received: %{public}d bytes", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info, value.count.description)
         switch gen2LoginState {
         case .expectingChallenge:
             guard value.count == Libre2Gen2Protocol.bleChallengeBytes else {
@@ -507,6 +694,12 @@ class CGMLibre2Transmitter: BluetoothTransmitter, CGMTransmitter {
             case .accepted:
                 gen2LoginState = .authenticated
                 trace("gen2 login accepted", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info)
+                if let receiveCharacteristic = gen2ReceiveCharacteristic {
+                    trace("gen2 login accepted: enabling CompositeRawData notifications", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info)
+                    setNotifyValue(true, for: receiveCharacteristic)
+                } else {
+                    trace("gen2 login accepted but F002 characteristic unavailable", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error)
+                }
             case .rejected:
                 trace("gen2 login rejected: %{public}@", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error, login.failure ?? "?")
                 closeGen2Login()
@@ -549,14 +742,32 @@ class CGMLibre2Transmitter: BluetoothTransmitter, CGMTransmitter {
             trace("gen2 frame but no stored patch info, discarding", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error)
             return
         }
-        guard let reading = Libre2Gen2Pipeline.processFrame(frame: Array(frame), info: Array(info)) else {
-            trace("gen2 frame rejected by numeric pipeline (no state or incompatible)", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error)
+        guard let state = UserDefaults.standard.libre2Gen2State else {
+            let fram = UserDefaults.standard.libre2Gen2FRAM
+            trace("gen2 frame rejected: processing state missing; savedFRAMBytes=%{public}@, patchInfoBytes=%{public}@", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error, fram?.count.description ?? "nil", info.count.description)
             return
         }
-        let glucoseData = [GlucoseData(timeStamp: Date(), glucoseLevelRaw: Double(reading.glucose))]
-        var copy = glucoseData
-        cgmTransmitterDelegate?.cgmTransmitterInfoReceived(glucoseData: &copy, transmitterBatteryInfo: nil, sensorAge: TimeInterval(minutes: Double(reading.minute)))
-        cGMLibre2TransmitterDelegate?.received(sensorTimeInMinutes: Int(reading.minute), from: self)
+        guard state.count == Libre2Gen2Pipeline.stateSize else {
+            trace("gen2 frame rejected: invalid persisted state size=%{public}@ expected=%{public}@", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error, String(state.count), String(Libre2Gen2Pipeline.stateSize))
+            return
+        }
+        guard let reading = Libre2Gen2Pipeline.processFrame(frame: Array(frame), info: Array(info)) else {
+            trace("gen2 frame rejected by numeric pipeline: persisted state invalid/incompatible or native frame processing failed", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error)
+            return
+        }
+        trace("gen2 numeric result: glucose=%{public}@ mg/dL, minute=%{public}@, assemblySeconds=%{public}@", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info, reading.glucose.description, reading.minute.description, formatted(assemblyDuration))
+        // F002 notifications arrive on the CoreBluetooth queue; the transmitter delegate
+        // inserts into CoreData on its caller thread, so hand off to main exactly like
+        // the Gen1 path does in processFrameOnMain (otherwise CoreData's
+        // _PFAssertSafeMultiThreadedAccess trap stops the app).
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            dispatchPrecondition(condition: .onQueue(.main))
+            let glucoseData = [GlucoseData(timeStamp: Date(), glucoseLevelRaw: Double(reading.glucose))]
+            var copy = glucoseData
+            self.cgmTransmitterDelegate?.cgmTransmitterInfoReceived(glucoseData: &copy, transmitterBatteryInfo: nil, sensorAge: TimeInterval(minutes: Double(reading.minute)))
+            self.cGMLibre2TransmitterDelegate?.received(sensorTimeInMinutes: Int(reading.minute), from: self)
+        }
     }
 
     /// Closes the Gen2 login session and wipes its key material.
@@ -567,8 +778,13 @@ class CGMLibre2Transmitter: BluetoothTransmitter, CGMTransmitter {
     }
 
     /// Seven cryptographically-secure random bytes for the Gen2 login.
-    private static func random7() -> [UInt8] {
-        (0..<Libre2Gen2Protocol.randomBytes).map { _ in UInt8.random(in: 0...255) }
+    private static func random7() -> [UInt8]? {
+        let count = Libre2Gen2Protocol.randomBytes
+        var random = [UInt8](repeating: 0, count: count)
+        let status = random.withUnsafeMutableBytes { buffer in
+            SecRandomCopyBytes(kSecRandomDefault, count, buffer.baseAddress!)
+        }
+        return status == errSecSuccess ? random : nil
     }
 
     private func formatted(_ value: TimeInterval?) -> String {
@@ -633,9 +849,20 @@ extension CGMLibre2Transmitter: LibreNFCDelegate {
         // session during the NFC scan); store it for the numeric pipeline. Gen1
         // FRAM arrives encrypted and is decrypted below.
         if isGen2() {
+            restoreGen2NumericStateIfNeeded()
             UserDefaults.standard.libre2Gen2FRAM = fram
             if let info = UserDefaults.standard.librePatchInfo {
-                _ = Libre2Gen2Pipeline.buildState(fram: Array(fram), info: Array(info))
+                let built = Libre2Gen2Pipeline.buildState(fram: Array(fram), info: Array(info))
+                trace("gen2 numeric state build from NFC FRAM: %{public}@ (framBytes=%{public}@, patchInfoBytes=%{public}@)", log: log, category: ConstantsLog.categoryCGMLibre2, type: built ? .info : .error, built ? "ok" : "FAILED", fram.count.description, info.count.description)
+                // Gen2 frames carry the same patch-info first byte the Gen1 branch keys
+                // off; mirror libreSensorType here so maxSensorAgeInDays(), sensor-type
+                // labels and the Home warmup row resolve for Gen2 as well.
+                self.libreSensorType = LibreSensorType.type(patchInfo: info.hexEncodedString().uppercased())
+                if !built {
+                    trace("gen2 numeric state build rejected FRAM: native validation failed (checksum/pointers/state construction); sensor UID=%{public}@", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error, UserDefaults.standard.libreSensorUID?.hexEncodedString() ?? "missing")
+                }
+            } else {
+                trace("gen2 fram received but no stored patch info, state not built", log: log, category: ConstantsLog.categoryCGMLibre2, type: .error)
             }
             return
         }
@@ -660,15 +887,14 @@ extension CGMLibre2Transmitter: LibreNFCDelegate {
         
         // store the sensorUID as tempSensorSerialNumber (as LibreSensorSerialNumber)
         let receivedSensorSerialNumber = LibreSensorSerialNumber(withUID: sensorUID, with: LibreSensorType.type(patchInfo: patchInfo.hexEncodedString()))
+        let receivedSensorSerialNumberAsString = receivedSensorSerialNumber?.serialNumber
+        let isNewSensor = receivedSensorSerialNumberAsString.map { sensorSerialNumber != $0 } ?? false
+        
         if let receivedSensorSerialNumber = receivedSensorSerialNumber {
             tempSensorSerialNumber = receivedSensorSerialNumber
         }
         
-        // sensor serial number as String
-        let receivedSensorSerialNumberAsString = receivedSensorSerialNumber?.serialNumber
-        
-        if let receivedSensorSerialNumberAsString = receivedSensorSerialNumberAsString {
-            // is it a new value ?
+        if let receivedSensorSerialNumberAsString {
             if sensorSerialNumber != receivedSensorSerialNumberAsString {
                 trace("new sensor detected :  %{public}@", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info, receivedSensorSerialNumberAsString)
                 
@@ -681,7 +907,6 @@ extension CGMLibre2Transmitter: LibreNFCDelegate {
                     self.cGMLibre2TransmitterDelegate?.received(serialNumber: receivedSensorSerialNumberAsString, from: self)
                 }
             }
-            
         } else {
             trace("could not created sensor serial number from received sensorUID, sensorUID = %{public}@", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info, sensorUID.hexEncodedString())
         }
@@ -689,6 +914,10 @@ extension CGMLibre2Transmitter: LibreNFCDelegate {
         trace("patchInfo received :  %{public}@", log: log, category: ConstantsLog.categoryCGMLibre2, type: .info, patchInfo.hexEncodedString())
         
         UserDefaults.standard.librePatchInfo = patchInfo
+        if isNewSensor {
+            Libre2Gen2Pipeline.resetState()
+            UserDefaults.standard.libre2Gen2FRAM = nil
+        }
     }
     
     func streamingEnabled(successful: Bool) {

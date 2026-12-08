@@ -626,6 +626,7 @@ extension UserDefaults {
         ///   by the numeric pipeline.
         case libre2Gen2FRAM = "libre2Gen2FRAM"
         case libre2Gen2State = "libre2Gen2State"
+        case libre2Gen2PairKey = "libre2Gen2PairKey"
 
         // heartbeat
         /// the last heartbeat connection timestamp
@@ -3408,6 +3409,13 @@ extension UserDefaults {
     /// Libre 2 Gen2 MESS numeric state (13664 bytes), built from the FRAM at
     /// activation and advanced on every decrypted frame. nil when the Gen2
     /// pipeline has not been initialized for the scanned sensor.
+    /// Saved-key reconnect credential (JugglucoNG AiDexPairKeyVault analogue):
+    /// the 16-byte PAIR key that decrypts the F002 BOND vector on cold start.
+    var libre2Gen2PairKey: Data? {
+        get { object(forKey: Key.libre2Gen2PairKey.rawValue) as? Data }
+        set { set(newValue, forKey: Key.libre2Gen2PairKey.rawValue) }
+    }
+
     var libre2Gen2State: Data? {
         get {
             if let data = object(forKey: Key.libre2Gen2State.rawValue) as? Data {
