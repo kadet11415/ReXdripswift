@@ -999,6 +999,79 @@
 		0DDCE492A87A910F4558ECF6 /* OttaiLoginFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F285ECA8A6D051C69039ECE4 /* OttaiLoginFlowTests.swift */; };
 		46EA31A4775C73E433617ADC /* OttaiGlobalLoginTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D6A58C487D651B14EAA0611 /* OttaiGlobalLoginTests.swift */; };
 		4D820001301F900900000002 /* libre2swift_bridge.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D820001301F900900000001 /* libre2swift_bridge.cpp */; };
+		41F6EF7AD7520B2F50160C15 /* SyaiFrameCipher.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5D689205B8F2029594C3DA6 /* SyaiFrameCipher.swift */; };
+		E4753D5A159EAF445CA0B9A4 /* SyaiNotifyInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB82AFFB8977ACD84B6F96F6 /* SyaiNotifyInfo.swift */; };
+		B0CE9CE7100F2BDAAEA9E2E1 /* SyaiActivationSequence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 880E1CEE9A0C6F86537840E7 /* SyaiActivationSequence.swift */; };
+		26C8F4A62496211BEA0C0D05 /* SyaiBLEAuthV2.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EC24BE1A3A2E4045CD34363 /* SyaiBLEAuthV2.swift */; };
+		71D703CA5B35F01A7C98CCD5 /* SyaiBLEPeripheral.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BF9ADB2E1E35ED68ABB7D2A /* SyaiBLEPeripheral.swift */; };
+		5E06FDBB9E05A4B5C7A0552F /* SyaiGATT.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29D34E82037A9D3262D0F00C /* SyaiGATT.swift */; };
+		39F0A548D1690232B265FD61 /* SyaiGATTTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5063F180E8D709715365BA3F /* SyaiGATTTransport.swift */; };
+		BE66FFDAF492EDBBDFC98BED /* Bundle+HostApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50590477F59C01AA91F3FAE1 /* Bundle+HostApp.swift */; };
+		7118D1D813D1E11DE9E13245 /* OSLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 075FF4F0697B16E2799CDB8D /* OSLog.swift */; };
+		D6DE6689B06E80BAF47C5994 /* SyaiDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46436963EF5E61FFAA210485 /* SyaiDiagnostics.swift */; };
+		0F8B682A1922CFDF3FCB05F8 /* SyaiSensorKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = F973832C4324A7B9FA8C2DED /* SyaiSensorKit.swift */; };
+		F54251A565A591408DDCC018 /* SyaiFrameParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 272A97C22777CC4FFC954870 /* SyaiFrameParser.swift */; };
+		23CE3271273ABF4A4E7B7449 /* SyaiGlucoseDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E1FD92FCDBE3F66B3F5CCA8 /* SyaiGlucoseDecoder.swift */; };
+		161061987E677D48B5D344D7 /* SyaiRPNEvaluator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AE0924466492C07A06CBBEE /* SyaiRPNEvaluator.swift */; };
+		3E11057AD1C115DF409C20AD /* AESECB.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76539EA48C0158B92A636564 /* AESECB.swift */; };
+		C067E9BAA9A9420E3FD248CA /* SyaiCRC16.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59F191D6A84790F7FF6D98C0 /* SyaiCRC16.swift */; };
+		C0F66C412741D96D0816B4BA /* Calibration.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBC275249D6ACC7F8ED2D7DA /* Calibration.swift */; };
+		0A8ABCA73E63D3B72388F91C /* DeviceInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4400F38F8646E62B3B761F8C /* DeviceInfo.swift */; };
+		E15153F2F055CC5DB60B0C54 /* GlucoseSample.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE1BB4A86B8D1221473C406C /* GlucoseSample.swift */; };
+		EF0F6843C7575DB6194C92F3 /* SyaiApplicatorCode.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE8C73105BD65B067B49E908 /* SyaiApplicatorCode.swift */; };
+		3A193F700E7E5C7BFB1F9C10 /* SyaiActivationFrame.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78C64EE8EFBC47B4136D9DE5 /* SyaiActivationFrame.swift */; };
+		E5A2EC3632B0E16D87C819F8 /* SyaiPlausibilityGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A55767E9D7AE67962ABF5D4 /* SyaiPlausibilityGuard.swift */; };
+		8E4203E52E9FC1A637C08EFD /* SyaiSensorHistoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2AA08236D33492F7B20E90A /* SyaiSensorHistoryStore.swift */; };
+		25532AE9DEE710BE7C85E705 /* SyaiSensorStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA16C3E7BE938FF5070218A3 /* SyaiSensorStore.swift */; };
+		A0EDBE701688EBB75EE3A90D /* SyaiAccountSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = F89804DE048412E5757ECAAB /* SyaiAccountSession.swift */; };
+		15A8E65E64DDFC9F388E78A9 /* SyaiBoundSensorLookup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 423BF886F1F6CEC46238999F /* SyaiBoundSensorLookup.swift */; };
+		A1229FCC4732488C435BE266 /* SyaiCredentials.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B7DE52BC4829FFD815F6EB9 /* SyaiCredentials.swift */; };
+		23143BA7E97ED7FF6A9A2FC9 /* SyaiLoginCredentialProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE2A269A98D73824EC07C391 /* SyaiLoginCredentialProvider.swift */; };
+		AE366B8C00DBC61D25AD5E4C /* SyaiLoginError.swift in Sources */ = {isa = PBXBuildFile; fileRef = C85D5657231485A315E340B4 /* SyaiLoginError.swift */; };
+		6E0D855B87E159A29861C1D6 /* SyaiServerCalibrationProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0721D6F35D4E117619ED1869 /* SyaiServerCalibrationProvider.swift */; };
+		C35A69FB78C378E6E9F29BEA /* SyaiSessionRetrying.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9511FDB0D1A0E5474D29449E /* SyaiSessionRetrying.swift */; };
+		845B56C0D92CCE2AF410B535 /* SyaiBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63737A0E7C8236248BD6A256 /* SyaiBackend.swift */; };
+		CF07FB8394E667367302A82F /* SyaiRegion.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9B363964BFD4A0FBE4F914E /* SyaiRegion.swift */; };
+		AD6D29B1F2D639833C65486D /* SyaiTraceID.swift in Sources */ = {isa = PBXBuildFile; fileRef = 901ADA756FADBE929451A848 /* SyaiTraceID.swift */; };
+		D737E012477F5058995B9356 /* SyaiCoefficientDecipher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A9311E9F59CD5C9AE3BEAB9 /* SyaiCoefficientDecipher.swift */; };
+		41D6196E6B9E1F1A897F2EF9 /* SyaiEnvelopedClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8293827116AC45ADCA917F37 /* SyaiEnvelopedClient.swift */; };
+		5AB6EEF223CE0421F6504F04 /* SyaiSecureChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A810107792C6E5370E621EEE /* SyaiSecureChannel.swift */; };
+		CF79CC312B168F92AF0EE4F1 /* SyaiTelemetryService+ConnState.swift in Sources */ = {isa = PBXBuildFile; fileRef = B322B2AC60EE985F1E7F6E12 /* SyaiTelemetryService+ConnState.swift */; };
+		0CD90D0A7B66BCC02551AA68 /* SyaiTelemetryService+Events.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E0771B2A35080B0A63196B /* SyaiTelemetryService+Events.swift */; };
+		FB3A0D1F7C94395E42E63AE4 /* SyaiTelemetryService+Upload.swift in Sources */ = {isa = PBXBuildFile; fileRef = E015C3EEF16FAA5BB7DD73D1 /* SyaiTelemetryService+Upload.swift */; };
+		0929CBE3019D4D2DE79A4E63 /* SyaiTelemetryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6682E0C2930BD1D2224A3E5B /* SyaiTelemetryService.swift */; };
+		C043EB4E34947F1DCAD16D2A /* SyaiTelemetryTier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05308D8C23344E2F011581C4 /* SyaiTelemetryTier.swift */; };
+		1B72D83093AB19147295EA42 /* SyaiUploadRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9333290C569B8734E9659B1F /* SyaiUploadRecord.swift */; };
+		170CA9E4D28750DB400D6764 /* CGMManagerState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FFF1860DBBB4D943F43F7EF /* CGMManagerState.swift */; };
+		7FC440AB2E5017B4311DD0D3 /* SyaiKeychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 088A4EFA2A78DED6831CD9A4 /* SyaiKeychain.swift */; };
+		6633C93563319C1916745868 /* LocalizedStringShim.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFCB9F6CABBC5B082533B209 /* LocalizedStringShim.swift */; };
+		CC1453BDF136A939363D473B /* CRC16Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26A88027CB4FC0FF0C1135D1 /* CRC16Tests.swift */; };
+		3964D01D4C7F9974AD21549E /* SyaiAccountSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0405B4E099EA70DF33E11538 /* SyaiAccountSessionTests.swift */; };
+		1CAFC440F7ABBCACCB3D97B5 /* SyaiActivationFrameTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F936C0D2FDEBF2A58699A72D /* SyaiActivationFrameTests.swift */; };
+		1FA5B843069C06CE19F9C0D1 /* SyaiActivationSequenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35E9C96A6C48DCCBFA8AF696 /* SyaiActivationSequenceTests.swift */; };
+		86C5CD76A6E7C7157B7B461D /* SyaiApplicatorCodeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B40CBB0611490F82477AE7D /* SyaiApplicatorCodeTests.swift */; };
+		FA4D273D287888572B88283D /* SyaiBackendIdentityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF8A2FEA8A7509DD8869D763 /* SyaiBackendIdentityTests.swift */; };
+		C84A8266DFFCFAA9594603D1 /* SyaiBoundSensorLookupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ED191558E2971773EB865A4 /* SyaiBoundSensorLookupTests.swift */; };
+		8FCCEA2BFE86DD76718E0D0F /* SyaiCalibrationFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DC8D0B7D9FDB2864287BCE2 /* SyaiCalibrationFixtures.swift */; };
+		EE3264C200ADA1F7B3A6BE96 /* SyaiCoefficientDecipherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7B1C4AE4F543080CAF088EC /* SyaiCoefficientDecipherTests.swift */; };
+		45BFD41BC809E30A92E32BCD /* SyaiEnvelopedClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 040FCE74A5628FFBA336C71D /* SyaiEnvelopedClientTests.swift */; };
+		39EDC4CE312DFD72EFAD54CA /* SyaiGlucoseDecoderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F335DD4F61DE0F0BC59026B4 /* SyaiGlucoseDecoderTests.swift */; };
+		847A90EF3CE220631C02C968 /* SyaiGroundTruthDBTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E65CBB56613152EAE4420442 /* SyaiGroundTruthDBTests.swift */; };
+		B3944C92A0831C3ECCD406C8 /* SyaiLiveVerifyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC9DBD5487EA89A2C706B4AC /* SyaiLiveVerifyTests.swift */; };
+		DAAA8C492635F880C68A48DC /* SyaiLogSinkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B807C77B4DB7C8F54542D126 /* SyaiLogSinkTests.swift */; };
+		959FD33387A16FC466449EEC /* SyaiLoginErrorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BE704F910E58FEEFF5794E4 /* SyaiLoginErrorTests.swift */; };
+		99AE4FA3E5AA2634505A0082 /* SyaiLoginTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBA48661CA93E89279F6CC /* SyaiLoginTests.swift */; };
+		BDCA90EF50D91A0B7D0A85B1 /* SyaiNotifyInfoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20359B631E9EC0EE1F9DF99 /* SyaiNotifyInfoTests.swift */; };
+		BCDB29C26CB9EA054A09BED2 /* SyaiPlausibilityGuardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 077EEB15344CAD3C992F363B /* SyaiPlausibilityGuardTests.swift */; };
+		ADA710701FF8A16D78D352CA /* SyaiRegionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C486B93CA5D43EFD74E73E4D /* SyaiRegionTests.swift */; };
+		9C0CDD07F83A6FA35E5837CD /* SyaiSensorHistoryStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28FABF4F57B3FDA12D43B6C5 /* SyaiSensorHistoryStoreTests.swift */; };
+		5CEE81A19D1BABA1A5B65D29 /* SyaiSensorSessionResetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15FFE47D72BCA61FC2299231 /* SyaiSensorSessionResetTests.swift */; };
+		9D7754381DD6AB9CD5095FF8 /* SyaiSensorStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0C99DE668711625F9F5925C /* SyaiSensorStoreTests.swift */; };
+		2EB3168004E0DA2851FEFD78 /* SyaiServerCalibrationProviderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FB2A0C88A2577225BE32DFA /* SyaiServerCalibrationProviderTests.swift */; };
+		C899B68306C61B39C7A38F47 /* SyaiTelemetryServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E51B1D94AA77570CB45ADE6 /* SyaiTelemetryServiceTests.swift */; };
+		FC6D1FD11AEA74228ED99410 /* SyaiTraceIDTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C009F60940BAB5B77158D179 /* SyaiTraceIDTests.swift */; };
+		4AA6C5EFA0CD8186DCED9780 /* SyaiUploadRecordTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D505A36FEAD47DCFB4B1773 /* SyaiUploadRecordTests.swift */; };
+		81E17112AB5D7C3624CD32E0 /* SyaiWireRedactionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1889DE05E27FEEFDA8AEB9E7 /* SyaiWireRedactionTests.swift */; };
 /* End PBXBuildFile section */
 		A1D1EC77000000000000000A /* DirectWatchCollectedReadingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D1EC770000000000000009; };
 		ACB364A6BE794436BB7EA579 /* TextsDirectWatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CB7E2A44F504FB1A8940A2F /* TextsDirectWatch.swift */; };
@@ -2414,6 +2487,79 @@
 		F291D37D428A82651C62A615 /* OttaiAccountSensorsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OttaiAccountSensorsTests.swift"; path = "xDrip Tests/OttaiAccountSensorsTests.swift"; sourceTree = SOURCE_ROOT; };
 		F285ECA8A6D051C69039ECE4 /* OttaiLoginFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OttaiLoginFlowTests.swift"; path = "xDrip Tests/OttaiLoginFlowTests.swift"; sourceTree = SOURCE_ROOT; };
 		5D6A58C487D651B14EAA0611 /* OttaiGlobalLoginTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OttaiGlobalLoginTests.swift"; path = "xDrip Tests/OttaiGlobalLoginTests.swift"; sourceTree = SOURCE_ROOT; };
+		F5D689205B8F2029594C3DA6 /* SyaiFrameCipher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/BLE/Frames/SyaiFrameCipher.swift"; sourceTree = SOURCE_ROOT; };
+		DB82AFFB8977ACD84B6F96F6 /* SyaiNotifyInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/BLE/Frames/SyaiNotifyInfo.swift"; sourceTree = SOURCE_ROOT; };
+		880E1CEE9A0C6F86537840E7 /* SyaiActivationSequence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/BLE/Transport/SyaiActivationSequence.swift"; sourceTree = SOURCE_ROOT; };
+		9EC24BE1A3A2E4045CD34363 /* SyaiBLEAuthV2.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/BLE/Transport/SyaiBLEAuthV2.swift"; sourceTree = SOURCE_ROOT; };
+		6BF9ADB2E1E35ED68ABB7D2A /* SyaiBLEPeripheral.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/BLE/Transport/SyaiBLEPeripheral.swift"; sourceTree = SOURCE_ROOT; };
+		29D34E82037A9D3262D0F00C /* SyaiGATT.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/BLE/Transport/SyaiGATT.swift"; sourceTree = SOURCE_ROOT; };
+		5063F180E8D709715365BA3F /* SyaiGATTTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/BLE/Transport/SyaiGATTTransport.swift"; sourceTree = SOURCE_ROOT; };
+		50590477F59C01AA91F3FAE1 /* Bundle+HostApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Common/Bundle+HostApp.swift"; sourceTree = SOURCE_ROOT; };
+		075FF4F0697B16E2799CDB8D /* OSLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Common/OSLog.swift"; sourceTree = SOURCE_ROOT; };
+		46436963EF5E61FFAA210485 /* SyaiDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Common/SyaiDiagnostics.swift"; sourceTree = SOURCE_ROOT; };
+		F973832C4324A7B9FA8C2DED /* SyaiSensorKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Common/SyaiSensorKit.swift"; sourceTree = SOURCE_ROOT; };
+		272A97C22777CC4FFC954870 /* SyaiFrameParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Core/SyaiFrameParser.swift"; sourceTree = SOURCE_ROOT; };
+		3E1FD92FCDBE3F66B3F5CCA8 /* SyaiGlucoseDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Core/SyaiGlucoseDecoder.swift"; sourceTree = SOURCE_ROOT; };
+		4AE0924466492C07A06CBBEE /* SyaiRPNEvaluator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Core/SyaiRPNEvaluator.swift"; sourceTree = SOURCE_ROOT; };
+		76539EA48C0158B92A636564 /* AESECB.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Crypto/AESECB.swift"; sourceTree = SOURCE_ROOT; };
+		59F191D6A84790F7FF6D98C0 /* SyaiCRC16.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Crypto/SyaiCRC16.swift"; sourceTree = SOURCE_ROOT; };
+		FBC275249D6ACC7F8ED2D7DA /* Calibration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Models/Calibration.swift"; sourceTree = SOURCE_ROOT; };
+		4400F38F8646E62B3B761F8C /* DeviceInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Models/DeviceInfo.swift"; sourceTree = SOURCE_ROOT; };
+		BE1BB4A86B8D1221473C406C /* GlucoseSample.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Models/GlucoseSample.swift"; sourceTree = SOURCE_ROOT; };
+		EE8C73105BD65B067B49E908 /* SyaiApplicatorCode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Pairing/SyaiApplicatorCode.swift"; sourceTree = SOURCE_ROOT; };
+		78C64EE8EFBC47B4136D9DE5 /* SyaiActivationFrame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Sensor/SyaiActivationFrame.swift"; sourceTree = SOURCE_ROOT; };
+		3A55767E9D7AE67962ABF5D4 /* SyaiPlausibilityGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Sensor/SyaiPlausibilityGuard.swift"; sourceTree = SOURCE_ROOT; };
+		D2AA08236D33492F7B20E90A /* SyaiSensorHistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Sensor/SyaiSensorHistoryStore.swift"; sourceTree = SOURCE_ROOT; };
+		BA16C3E7BE938FF5070218A3 /* SyaiSensorStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Sensor/SyaiSensorStore.swift"; sourceTree = SOURCE_ROOT; };
+		F89804DE048412E5757ECAAB /* SyaiAccountSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Server/Account/SyaiAccountSession.swift"; sourceTree = SOURCE_ROOT; };
+		423BF886F1F6CEC46238999F /* SyaiBoundSensorLookup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Server/Account/SyaiBoundSensorLookup.swift"; sourceTree = SOURCE_ROOT; };
+		1B7DE52BC4829FFD815F6EB9 /* SyaiCredentials.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Server/Account/SyaiCredentials.swift"; sourceTree = SOURCE_ROOT; };
+		BE2A269A98D73824EC07C391 /* SyaiLoginCredentialProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Server/Account/SyaiLoginCredentialProvider.swift"; sourceTree = SOURCE_ROOT; };
+		C85D5657231485A315E340B4 /* SyaiLoginError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Server/Account/SyaiLoginError.swift"; sourceTree = SOURCE_ROOT; };
+		0721D6F35D4E117619ED1869 /* SyaiServerCalibrationProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Server/Account/SyaiServerCalibrationProvider.swift"; sourceTree = SOURCE_ROOT; };
+		9511FDB0D1A0E5474D29449E /* SyaiSessionRetrying.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Server/Account/SyaiSessionRetrying.swift"; sourceTree = SOURCE_ROOT; };
+		63737A0E7C8236248BD6A256 /* SyaiBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Server/Common/SyaiBackend.swift"; sourceTree = SOURCE_ROOT; };
+		C9B363964BFD4A0FBE4F914E /* SyaiRegion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Server/Common/SyaiRegion.swift"; sourceTree = SOURCE_ROOT; };
+		901ADA756FADBE929451A848 /* SyaiTraceID.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Server/Common/SyaiTraceID.swift"; sourceTree = SOURCE_ROOT; };
+		6A9311E9F59CD5C9AE3BEAB9 /* SyaiCoefficientDecipher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Server/Crypto/SyaiCoefficientDecipher.swift"; sourceTree = SOURCE_ROOT; };
+		8293827116AC45ADCA917F37 /* SyaiEnvelopedClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Server/Crypto/SyaiEnvelopedClient.swift"; sourceTree = SOURCE_ROOT; };
+		A810107792C6E5370E621EEE /* SyaiSecureChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Server/Crypto/SyaiSecureChannel.swift"; sourceTree = SOURCE_ROOT; };
+		B322B2AC60EE985F1E7F6E12 /* SyaiTelemetryService+ConnState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Server/Telemetry/SyaiTelemetryService+ConnState.swift"; sourceTree = SOURCE_ROOT; };
+		B7E0771B2A35080B0A63196B /* SyaiTelemetryService+Events.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Server/Telemetry/SyaiTelemetryService+Events.swift"; sourceTree = SOURCE_ROOT; };
+		E015C3EEF16FAA5BB7DD73D1 /* SyaiTelemetryService+Upload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Server/Telemetry/SyaiTelemetryService+Upload.swift"; sourceTree = SOURCE_ROOT; };
+		6682E0C2930BD1D2224A3E5B /* SyaiTelemetryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Server/Telemetry/SyaiTelemetryService.swift"; sourceTree = SOURCE_ROOT; };
+		05308D8C23344E2F011581C4 /* SyaiTelemetryTier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Server/Telemetry/SyaiTelemetryTier.swift"; sourceTree = SOURCE_ROOT; };
+		9333290C569B8734E9659B1F /* SyaiUploadRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Server/Telemetry/SyaiUploadRecord.swift"; sourceTree = SOURCE_ROOT; };
+		9FFF1860DBBB4D943F43F7EF /* CGMManagerState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Services/CGMManagerState.swift"; sourceTree = SOURCE_ROOT; };
+		088A4EFA2A78DED6831CD9A4 /* SyaiKeychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Services/SyaiKeychain.swift"; sourceTree = SOURCE_ROOT; };
+		BFCB9F6CABBC5B082533B209 /* LocalizedStringShim.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Shims/LocalizedStringShim.swift"; sourceTree = SOURCE_ROOT; };
+		26A88027CB4FC0FF0C1135D1 /* CRC16Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/CRC16Tests.swift"; sourceTree = SOURCE_ROOT; };
+		0405B4E099EA70DF33E11538 /* SyaiAccountSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiAccountSessionTests.swift"; sourceTree = SOURCE_ROOT; };
+		F936C0D2FDEBF2A58699A72D /* SyaiActivationFrameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiActivationFrameTests.swift"; sourceTree = SOURCE_ROOT; };
+		35E9C96A6C48DCCBFA8AF696 /* SyaiActivationSequenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiActivationSequenceTests.swift"; sourceTree = SOURCE_ROOT; };
+		3B40CBB0611490F82477AE7D /* SyaiApplicatorCodeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiApplicatorCodeTests.swift"; sourceTree = SOURCE_ROOT; };
+		EF8A2FEA8A7509DD8869D763 /* SyaiBackendIdentityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiBackendIdentityTests.swift"; sourceTree = SOURCE_ROOT; };
+		1ED191558E2971773EB865A4 /* SyaiBoundSensorLookupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiBoundSensorLookupTests.swift"; sourceTree = SOURCE_ROOT; };
+		2DC8D0B7D9FDB2864287BCE2 /* SyaiCalibrationFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiCalibrationFixtures.swift"; sourceTree = SOURCE_ROOT; };
+		B7B1C4AE4F543080CAF088EC /* SyaiCoefficientDecipherTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiCoefficientDecipherTests.swift"; sourceTree = SOURCE_ROOT; };
+		040FCE74A5628FFBA336C71D /* SyaiEnvelopedClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiEnvelopedClientTests.swift"; sourceTree = SOURCE_ROOT; };
+		F335DD4F61DE0F0BC59026B4 /* SyaiGlucoseDecoderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiGlucoseDecoderTests.swift"; sourceTree = SOURCE_ROOT; };
+		E65CBB56613152EAE4420442 /* SyaiGroundTruthDBTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiGroundTruthDBTests.swift"; sourceTree = SOURCE_ROOT; };
+		DC9DBD5487EA89A2C706B4AC /* SyaiLiveVerifyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiLiveVerifyTests.swift"; sourceTree = SOURCE_ROOT; };
+		B807C77B4DB7C8F54542D126 /* SyaiLogSinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiLogSinkTests.swift"; sourceTree = SOURCE_ROOT; };
+		3BE704F910E58FEEFF5794E4 /* SyaiLoginErrorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiLoginErrorTests.swift"; sourceTree = SOURCE_ROOT; };
+		BBBBA48661CA93E89279F6CC /* SyaiLoginTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiLoginTests.swift"; sourceTree = SOURCE_ROOT; };
+		D20359B631E9EC0EE1F9DF99 /* SyaiNotifyInfoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiNotifyInfoTests.swift"; sourceTree = SOURCE_ROOT; };
+		077EEB15344CAD3C992F363B /* SyaiPlausibilityGuardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiPlausibilityGuardTests.swift"; sourceTree = SOURCE_ROOT; };
+		C486B93CA5D43EFD74E73E4D /* SyaiRegionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiRegionTests.swift"; sourceTree = SOURCE_ROOT; };
+		28FABF4F57B3FDA12D43B6C5 /* SyaiSensorHistoryStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiSensorHistoryStoreTests.swift"; sourceTree = SOURCE_ROOT; };
+		15FFE47D72BCA61FC2299231 /* SyaiSensorSessionResetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiSensorSessionResetTests.swift"; sourceTree = SOURCE_ROOT; };
+		B0C99DE668711625F9F5925C /* SyaiSensorStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiSensorStoreTests.swift"; sourceTree = SOURCE_ROOT; };
+		3FB2A0C88A2577225BE32DFA /* SyaiServerCalibrationProviderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiServerCalibrationProviderTests.swift"; sourceTree = SOURCE_ROOT; };
+		1E51B1D94AA77570CB45ADE6 /* SyaiTelemetryServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiTelemetryServiceTests.swift"; sourceTree = SOURCE_ROOT; };
+		C009F60940BAB5B77158D179 /* SyaiTraceIDTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiTraceIDTests.swift"; sourceTree = SOURCE_ROOT; };
+		6D505A36FEAD47DCFB4B1773 /* SyaiUploadRecordTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiUploadRecordTests.swift"; sourceTree = SOURCE_ROOT; };
+		1889DE05E27FEEFDA8AEB9E7 /* SyaiWireRedactionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiWireRedactionTests.swift"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 		4CD6F1833098A8258F63E643 /* Libre3IdentityStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Libre3IdentityStore.swift; path = Libre3IdentityStore.swift; sourceTree = "<group>"; };
 		7D7349BC700B9B66A7346F41 /* Libre3CredentialsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Libre3CredentialsView.swift; path = Libre3CredentialsView.swift; sourceTree = "<group>"; };
@@ -3806,6 +3952,8 @@
 		F8AC425121ADEBD60078C348 = {
 			isa = PBXGroup;
 			children = (
+				350F6A29CE2663E84ECFA7F5 /* SyaiKit */,
+				66B137A8F24C046714ABBB87 /* SyaiKitTests */,
 				471C9C022B933461005E1326 /* xDrip Widget Extension.entitlements */,
 				471C9C012B9333D5005E1326 /* xDrip Watch Complication Extension.entitlements */,
 				666E283926F7E54C00ACE4DF /* Version.xcconfig */,
@@ -4595,6 +4743,57 @@
 		};
 
 
+		350F6A29CE2663E84ECFA7F5 /* SyaiKit */ = {
+			isa = PBXGroup;
+			children = (
+				87F36293AC60D61173517310 /* BLE */,
+				7AEFF45EFD0567F0E60C01AC /* Common */,
+				8366A7A69CC5FAB5A79E5CED /* Core */,
+				2733FC5C73E579D31512814E /* Crypto */,
+				B5A223C1FFA82B56A7D8DA93 /* Models */,
+				682E1B37FDDB64465A3D28CE /* Pairing */,
+				AF9740346F9D57D6B26FD334 /* Sensor */,
+				53A72365BA8DD2CC71FF1CD8 /* Server */,
+				C51E9DD205CACE8742E489AA /* Services */,
+				506DB055899BA14065D914E0 /* Shims */,
+			);
+			name = SyaiKit;
+			sourceTree = "<group>";
+		};
+		66B137A8F24C046714ABBB87 /* SyaiKitTests */ = {
+			isa = PBXGroup;
+			children = (
+				26A88027CB4FC0FF0C1135D1 /* CRC16Tests.swift */,
+				0405B4E099EA70DF33E11538 /* SyaiAccountSessionTests.swift */,
+				F936C0D2FDEBF2A58699A72D /* SyaiActivationFrameTests.swift */,
+				35E9C96A6C48DCCBFA8AF696 /* SyaiActivationSequenceTests.swift */,
+				3B40CBB0611490F82477AE7D /* SyaiApplicatorCodeTests.swift */,
+				EF8A2FEA8A7509DD8869D763 /* SyaiBackendIdentityTests.swift */,
+				1ED191558E2971773EB865A4 /* SyaiBoundSensorLookupTests.swift */,
+				2DC8D0B7D9FDB2864287BCE2 /* SyaiCalibrationFixtures.swift */,
+				B7B1C4AE4F543080CAF088EC /* SyaiCoefficientDecipherTests.swift */,
+				040FCE74A5628FFBA336C71D /* SyaiEnvelopedClientTests.swift */,
+				F335DD4F61DE0F0BC59026B4 /* SyaiGlucoseDecoderTests.swift */,
+				E65CBB56613152EAE4420442 /* SyaiGroundTruthDBTests.swift */,
+				DC9DBD5487EA89A2C706B4AC /* SyaiLiveVerifyTests.swift */,
+				B807C77B4DB7C8F54542D126 /* SyaiLogSinkTests.swift */,
+				3BE704F910E58FEEFF5794E4 /* SyaiLoginErrorTests.swift */,
+				BBBBA48661CA93E89279F6CC /* SyaiLoginTests.swift */,
+				D20359B631E9EC0EE1F9DF99 /* SyaiNotifyInfoTests.swift */,
+				077EEB15344CAD3C992F363B /* SyaiPlausibilityGuardTests.swift */,
+				C486B93CA5D43EFD74E73E4D /* SyaiRegionTests.swift */,
+				28FABF4F57B3FDA12D43B6C5 /* SyaiSensorHistoryStoreTests.swift */,
+				15FFE47D72BCA61FC2299231 /* SyaiSensorSessionResetTests.swift */,
+				B0C99DE668711625F9F5925C /* SyaiSensorStoreTests.swift */,
+				3FB2A0C88A2577225BE32DFA /* SyaiServerCalibrationProviderTests.swift */,
+				1E51B1D94AA77570CB45ADE6 /* SyaiTelemetryServiceTests.swift */,
+				C009F60940BAB5B77158D179 /* SyaiTraceIDTests.swift */,
+				6D505A36FEAD47DCFB4B1773 /* SyaiUploadRecordTests.swift */,
+				1889DE05E27FEEFDA8AEB9E7 /* SyaiWireRedactionTests.swift */,
+			);
+			name = SyaiKitTests;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -5192,6 +5391,33 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CC1453BDF136A939363D473B /* CRC16Tests.swift in Sources */,
+				3964D01D4C7F9974AD21549E /* SyaiAccountSessionTests.swift in Sources */,
+				1CAFC440F7ABBCACCB3D97B5 /* SyaiActivationFrameTests.swift in Sources */,
+				1FA5B843069C06CE19F9C0D1 /* SyaiActivationSequenceTests.swift in Sources */,
+				86C5CD76A6E7C7157B7B461D /* SyaiApplicatorCodeTests.swift in Sources */,
+				FA4D273D287888572B88283D /* SyaiBackendIdentityTests.swift in Sources */,
+				C84A8266DFFCFAA9594603D1 /* SyaiBoundSensorLookupTests.swift in Sources */,
+				8FCCEA2BFE86DD76718E0D0F /* SyaiCalibrationFixtures.swift in Sources */,
+				EE3264C200ADA1F7B3A6BE96 /* SyaiCoefficientDecipherTests.swift in Sources */,
+				45BFD41BC809E30A92E32BCD /* SyaiEnvelopedClientTests.swift in Sources */,
+				39EDC4CE312DFD72EFAD54CA /* SyaiGlucoseDecoderTests.swift in Sources */,
+				847A90EF3CE220631C02C968 /* SyaiGroundTruthDBTests.swift in Sources */,
+				B3944C92A0831C3ECCD406C8 /* SyaiLiveVerifyTests.swift in Sources */,
+				DAAA8C492635F880C68A48DC /* SyaiLogSinkTests.swift in Sources */,
+				959FD33387A16FC466449EEC /* SyaiLoginErrorTests.swift in Sources */,
+				99AE4FA3E5AA2634505A0082 /* SyaiLoginTests.swift in Sources */,
+				BDCA90EF50D91A0B7D0A85B1 /* SyaiNotifyInfoTests.swift in Sources */,
+				BCDB29C26CB9EA054A09BED2 /* SyaiPlausibilityGuardTests.swift in Sources */,
+				ADA710701FF8A16D78D352CA /* SyaiRegionTests.swift in Sources */,
+				9C0CDD07F83A6FA35E5837CD /* SyaiSensorHistoryStoreTests.swift in Sources */,
+				5CEE81A19D1BABA1A5B65D29 /* SyaiSensorSessionResetTests.swift in Sources */,
+				9D7754381DD6AB9CD5095FF8 /* SyaiSensorStoreTests.swift in Sources */,
+				2EB3168004E0DA2851FEFD78 /* SyaiServerCalibrationProviderTests.swift in Sources */,
+				C899B68306C61B39C7A38F47 /* SyaiTelemetryServiceTests.swift in Sources */,
+				FC6D1FD11AEA74228ED99410 /* SyaiTraceIDTests.swift in Sources */,
+				4AA6C5EFA0CD8186DCED9780 /* SyaiUploadRecordTests.swift in Sources */,
+				81E17112AB5D7C3624CD32E0 /* SyaiWireRedactionTests.swift in Sources */,
 				4D820001301F900600000001 /* Libre2Gen1VendorFixtureTests.swift in Sources */,
 				4D820001301F900500000001 /* Libre2Gen2ExchangeTests.swift in Sources */,
 				4D820001301F900200000001 /* Libre2Gen2CryptoTests.swift in Sources */,
@@ -5250,6 +5476,52 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				41F6EF7AD7520B2F50160C15 /* SyaiFrameCipher.swift in Sources */,
+				E4753D5A159EAF445CA0B9A4 /* SyaiNotifyInfo.swift in Sources */,
+				B0CE9CE7100F2BDAAEA9E2E1 /* SyaiActivationSequence.swift in Sources */,
+				26C8F4A62496211BEA0C0D05 /* SyaiBLEAuthV2.swift in Sources */,
+				71D703CA5B35F01A7C98CCD5 /* SyaiBLEPeripheral.swift in Sources */,
+				5E06FDBB9E05A4B5C7A0552F /* SyaiGATT.swift in Sources */,
+				39F0A548D1690232B265FD61 /* SyaiGATTTransport.swift in Sources */,
+				BE66FFDAF492EDBBDFC98BED /* Bundle+HostApp.swift in Sources */,
+				7118D1D813D1E11DE9E13245 /* OSLog.swift in Sources */,
+				D6DE6689B06E80BAF47C5994 /* SyaiDiagnostics.swift in Sources */,
+				0F8B682A1922CFDF3FCB05F8 /* SyaiSensorKit.swift in Sources */,
+				F54251A565A591408DDCC018 /* SyaiFrameParser.swift in Sources */,
+				23CE3271273ABF4A4E7B7449 /* SyaiGlucoseDecoder.swift in Sources */,
+				161061987E677D48B5D344D7 /* SyaiRPNEvaluator.swift in Sources */,
+				3E11057AD1C115DF409C20AD /* AESECB.swift in Sources */,
+				C067E9BAA9A9420E3FD248CA /* SyaiCRC16.swift in Sources */,
+				C0F66C412741D96D0816B4BA /* Calibration.swift in Sources */,
+				0A8ABCA73E63D3B72388F91C /* DeviceInfo.swift in Sources */,
+				E15153F2F055CC5DB60B0C54 /* GlucoseSample.swift in Sources */,
+				EF0F6843C7575DB6194C92F3 /* SyaiApplicatorCode.swift in Sources */,
+				3A193F700E7E5C7BFB1F9C10 /* SyaiActivationFrame.swift in Sources */,
+				E5A2EC3632B0E16D87C819F8 /* SyaiPlausibilityGuard.swift in Sources */,
+				8E4203E52E9FC1A637C08EFD /* SyaiSensorHistoryStore.swift in Sources */,
+				25532AE9DEE710BE7C85E705 /* SyaiSensorStore.swift in Sources */,
+				A0EDBE701688EBB75EE3A90D /* SyaiAccountSession.swift in Sources */,
+				15A8E65E64DDFC9F388E78A9 /* SyaiBoundSensorLookup.swift in Sources */,
+				A1229FCC4732488C435BE266 /* SyaiCredentials.swift in Sources */,
+				23143BA7E97ED7FF6A9A2FC9 /* SyaiLoginCredentialProvider.swift in Sources */,
+				AE366B8C00DBC61D25AD5E4C /* SyaiLoginError.swift in Sources */,
+				6E0D855B87E159A29861C1D6 /* SyaiServerCalibrationProvider.swift in Sources */,
+				C35A69FB78C378E6E9F29BEA /* SyaiSessionRetrying.swift in Sources */,
+				845B56C0D92CCE2AF410B535 /* SyaiBackend.swift in Sources */,
+				CF07FB8394E667367302A82F /* SyaiRegion.swift in Sources */,
+				AD6D29B1F2D639833C65486D /* SyaiTraceID.swift in Sources */,
+				D737E012477F5058995B9356 /* SyaiCoefficientDecipher.swift in Sources */,
+				41D6196E6B9E1F1A897F2EF9 /* SyaiEnvelopedClient.swift in Sources */,
+				5AB6EEF223CE0421F6504F04 /* SyaiSecureChannel.swift in Sources */,
+				CF79CC312B168F92AF0EE4F1 /* SyaiTelemetryService+ConnState.swift in Sources */,
+				0CD90D0A7B66BCC02551AA68 /* SyaiTelemetryService+Events.swift in Sources */,
+				FB3A0D1F7C94395E42E63AE4 /* SyaiTelemetryService+Upload.swift in Sources */,
+				0929CBE3019D4D2DE79A4E63 /* SyaiTelemetryService.swift in Sources */,
+				C043EB4E34947F1DCAD16D2A /* SyaiTelemetryTier.swift in Sources */,
+				1B72D83093AB19147295EA42 /* SyaiUploadRecord.swift in Sources */,
+				170CA9E4D28750DB400D6764 /* CGMManagerState.swift in Sources */,
+				7FC440AB2E5017B4311DD0D3 /* SyaiKeychain.swift in Sources */,
+				6633C93563319C1916745868 /* LocalizedStringShim.swift in Sources */,
 				4D820001301F900400000001 /* Libre2Gen2Nfc.swift in Sources */,
 				4D820001301F900300000001 /* Libre2Gen2Exchange.swift in Sources */,
 				4D820001301F900100000001 /* Libre2Gen2Crypto.swift in Sources */,
