@@ -1,0 +1,107 @@
+# SyaiKit → ReXdripswift: таблица различий и план переработки
+
+**Дата:** 2026-12-15
+**Донор:** `/Volumes/Kakao/SyaiKit` (MIT, Nightscout Foundation; драйвер Syai Ultra X1 для Trio/Loop; 26 коммитов 08.10–11.12.2026; 132 swift-файла; 38 тест-файлов + 2 бинарные фикстуры `syai_glucose_dump_v16.bin`, `v17_consolidated.bin`; тесты подключены через `fileSystemSynchronizedGroups`, objectVersion 77)
+**Цель:** `/Volumes/Kakao/ReXdripswift`, ветка `7.2.1-4235.6-l2ru`; модуль Ottai (21 файл, ~507 КБ) + монолит `CGMOttaiTransmitter.swift` (178 КБ); 7 Ottai-тестов (~190 КБ)
+**Правило:** правки только после явного «Добро». GPL-совместимость: донор MIT — атрибуты Nightscout Foundation сохранять в переносимых файлах.
+
+---
+
+## 1. Таблица различий
+
+| # | Фича | Донор SyaiKit | Цель ReXdripswift | Вердикт |
+|---|------|---------------|-------------------|---------|
+| 1 | Ground-truth тесты с фикстурами | 38 тест-файлов; `SyaiGroundTruthDBTests` реплеит историю официального приложения (SQLCipher-дамп V1.6, HTTP-капчуры V1.7) через реальный парсер/декодер | 7 Ottai-тестов (облако/логин/активация/backfill), бинарных фикстур реальных данных нет | **ПЕРЕНЕСТИ (приоритет 1)** — это и есть «проверенные кейсы»; становятся рег Gate до любых правок парсинга |
+| 2 | Version-gate парсинга | `SyaiFrameParser`: V1.6/V1.7 — аппаратно-верифицированные байтовые окна; любая другая версия бросает `.notVerified` («plausible-but-wrong glucose never reaches the loop»); V1.8/V2.0 мапятся на V1.7 | `OttaiParser` парсит 8/9-байтовые записи без гейта по версии прошивки | **ПЕРЕНЕСТИ** (safety-фича донора) |
+| 3 | Мольная масса / mg-dL | `mmolToMgDL = 18.01559`, literal зашит в RPN-программу, тесты пинят побитово (коммиты 67dad3d…8161089) | `mgdlPerMmoll = 18.0` (CGMOttaiTransmitter:53) | **ПЕРЕНЕСТИ константу** + тест-пин; расхождение ~0.09% |
+| 4 | RPN-декодер葡萄糖 | `SyaiGlucoseDecoder` + `SyaiRPNEvaluator` (отдельный evaluator с типизированными ошибками), фиксированная программа декода | `OttaiFormula` (копия JugglucoNG .kt) исполняет cloud-`method` | **СРАВНИТЬ**, не сливать вслепую: две линии (Loop vs JugglucoNG); тесты донора дадут эталон |
+| 5 | Регионы Syai | `SyaiRegion` enum (global/russia/china) + `SyaiBackend` (per-region baseURL/packageName/versionName/versionCode/country/region), region picker на логине, регион в сессии, подсказка о несовпадении региона (коммиты e760c84…af2b16f, 11.12) | Константы `apiBaseSyai`/`apiBaseSyaiLegacy`(ru) + `OttaiSmsCountry`; единой модели региона с привязкой к сессии нет | **ПЕРЕНЕСТИ модель региона** (паттерн уже отработан в OttaiCGMKit — см. скил) |
+| 6 | Коды ошибок логина | `SyaiLoginError`: 13 кодов сервера (`User_InvalidParams`, `User_NotExist`, `User_Deleted`, `User_Disabled`, `User_FAILED_RETRY_TIMES`, `User_IpPhoneLimitExceeded`, `User_TimestampExpired`, …) + человекочитаемые подсказки + hint про регион | 3 кода: `OTA_UPGRADE_REQUIRED`, `AuthFailed_TokenInvalid`, `AuthFailed_LoginElsewhere` | **ПЕРЕНЕСТИ маппинг** |
+| 7 | Redaction логов | Системный слой (`SyaiRedact`, `SyaiWireRedactionTests`, коммит 6f517ab «Redact the bound-sensor responses in the log») | Частично: `sanitizedMessage` только в `OttaiRegionalTransport` | **ПЕРЕНЕСТИ** как единый слой на все логи Ottai/Syai |
+| 8 | Телеметрия: tiers + consent | `SyaiTelemetryTier` (minimal/standard/full), consent-экран, `SyaiUploadRecord`, `SyaiTelemetryService` (conn-state beacon, `cgm_state` events) | `OttaiCloudUploader` безусловно шлёт все принятые readings в облако Syai, consent/tiers нет | **ПЕРЕНЕСТИ tiers+consent** (приватность; решение пользователя — см. open questions) |
+| 9 | Парность данных | `SyaiPlausibilityGuard`: мульти-детектор (lowCurrent, glucoseHigh0/1, glucoseLow0), attention-latch, «firmware never reports sensor-health failures» | `OttaiOutputFilter` (JugglucoNG: температура, single-sample delta, raw excursion) + inline `rejectReading` | **СРАВНИТЬ/ДОПОЛНИТЬ**: guard донора — отдельный прослойка с тестами; не заменять фильтр вслепую |
+| 10 | Applicator QR | `SyaiApplicatorCode` (QR → MAC, 12 hex) + scanner view | Нет (у G7 свой applicator-flow) | Опционально |
+| 11 | Keychain vs UserDefaults | `SyaiKeychain` (service-scoped, generic password) | Токены в `UserDefaults` (`OttaiRegistry`), частично Keychain в `OttaiSyaiClient` (private enum) | **МИГРИРОВАТЬ** по отработанному паттерну (private bridge enum + one-time migration, без разлогина) |
+| 12 | Восстановление сессии | `SyaiSessionRetrying`, коммит 6bb1772 «recover from sessions revoked by a login elsewhere» | Флаг `signedInElsewhere` ставится, но авто-recovery цикла не видно | **ПЕРЕНЕСТИ логику retry/recovery** |
+| 13 | Simulation mode | `CGMManager+Simulation` (только simulator: синус-волна, фейковый аккаунт, takeover-отказ) | Нет | Опционально (помогает тестам на симуляторе) |
+| 14 | Lifecycle/alerts | `SyaiSensorLifecycle` (noSensor/warmup/active/expired/signalLost/failed/unactivated) → LoopKit `Alert.Identifier` | Система статусов xDrip (`BluetoothPeripheralDisplayStatus` и т.п.) | **АДАПТИРОВАТЬ**, не переносить 1:1 (разные host-модели) |
+| 15 | История сенсоров | `SyaiSensorHistoryStore` — plist в Documents, переживает удаление менеджера хостом | UserDefaults/CoreData | Адаптировать под xDrip-модель |
+| 16 | Архитектура менеджера | `CGMManager` разбит на 12 extension-файлов (+Connection/+Auth/+Activation/+Ingest/+Delivery и др.) | `CGMOttaiTransmitter.swift` 178 КБ монолит + `OttaiCloudClient.swift` 95 КБ | **ПЕРЕРАБОТАТЬ** по паттерну донора (рецепт split уже в скиле loopkit-cgm-kit-port) |
+| 17 | Версии приложения-оригинала | «Report current Syai app versions» (af2b16f): per-region versionName/versionCode в шаблонах | Хардкод `versionName 1.35.0`, `versionCode 263931` в `OttaiSyaiClient` | ПЕРЕНЕСТИ механизм + сверить актуальные версии официального приложения |
+| 18 | BLE Auth V2 | `SyaiBLEAuthV2` с типизированными ошибками (badKeyGroup 6×16, badDevicePubkey, badDeviceSignature) | `OttaiBleAuth` (копия JugglucoNG .kt) | СРАВНИТЬ побайтово на фикстурах |
+| 19 | Активация | Сервер-assisted flow 1.35.0 (f1c1ca6), `SyaiActivationSequence` со стейджами | `OttaiV3BootstrapPolicy`/`OttaiGlobalActivation`/`OttaiServerActivationWrite` | СРАВНИТЬ последовательности байт-в-байт |
+| 20 | CRC16/AES примитивы | Отдельные `CRC16`, `AESECB` с тестами | `OttaiCrypto` (AESOperation), CRC16 в Aidex-модуле | СРАВНИТЬ; примитивы донора покрыты тестами |
+
+**Итого:** ~8 фич «перенести», ~6 «сравнить/адаптировать», 2-3 опциональных, 1 крупная переработка (монолит).
+
+---
+
+## 2. План переработки (workstreams)
+
+### WS-0. Фундамент доверия: тесты и фикстуры (ПЕРВЫМ ДЕЛОМ)
+1. Скопировать `SyaiKitTests/Fixtures/*.bin` (v16 dump, v17 consolidated) в `xDrip Tests/Fixtures/Syai/`.
+2. Перенести как есть value-type тесты донора: `SyaiGlucoseDecoderTests`, `SyaiRPNEvaluator`-related, `CRC16Tests`, `SyaiWireRedactionTests`, `SyaiRegionTests`, `SyaiLoginErrorTests`, `SyaiPlausibilityGuardTests`, `SyaiBackfillGridTests`, `SyaiBackfillWarmupGuardTests`, `SyaiGroundTruthDBTests`, `SyaiCoefficientDecipherTests`, `SyaiEnvelopedClientTests`, `SyaiUploadRecordTests`, `SyaiTelemetryServiceTests`.
+   - Типы-значения портируются 1:1 с переименованием префикса; атрибуты MIT сохранить; пороги НЕ «улучшать» — тесты их пинят.
+3. Завести test target/схему в ReXdripswift.xcodeproj (4 согласованных правки pbxproj: PBXBuildFile, PBXFileReference, Sources, Testables — паттерн из скила, defect #8).
+4. Gate: весь перенесённый suite зелёный на симуляторе ДО любых правок продакшн-кода.
+**Файлы:** `xDrip Tests/Fixtures/Syai/*`, `xDrip Tests/Syai*Tests.swift`, `ReXdripswift.xcodeproj/project.pbxproj`
+**Верификация:** `xcodebuild test -scheme ... -destination 'platform=iOS Simulator,...' -only-testing` — зелёный; затем прогнать ground-truth фикстуры через целевой `OttaiParser`/`OttaiFormula` и зафиксировать расхождения байт-в-байт (ожидаются: п.2 таблицы — version-gate, п.3 — 18.0 vs 18.01559).
+
+### WS-1. Safety-числа парсинга
+1. Ввести version-gate: `parseVersion(forDeviceVersion:)` + `isVerified(parseVersion:)` по донору; V1.8/V2.0 → V1.7; неиз verified → нет readings (а не «правдоподобный мусор»).
+2. `mgdlPerMmoll: 18.0 → 18.01559` + literal в RPN-программу + тест-пин (как 67dad3d…8161089 у донора).
+3. Прогнать фикстуры v16/v17 через новый путь; сверить с ground-truth колонками `cgmGlucose`.
+**Риск:** изменение конверсии сдвигает все mg/dL на ~0.09% — это корRECTно (Nightscout MMOL_TO_MGDL, Android xDrip), но пользователи увидят slight сдвиг; задокументировать в release notes.
+
+### WS-2. Регионы + ошибки логина
+1. Ввести `OttaiSyaiRegion` (global/russia/china) как single source of truth wire-identity (appName/packageName/versionName/versionCode/country/region) — инвентаризация所有 literals через `grep -rn` версий, затем замена пофайлово; значения байт-идентичны (readability refactor, НЕ protocol change).
+2. Перенести `SyaiLoginError`-маппинг 13 кодов + hint про несовпад regions в `OttaiSyaiClient`/`OttaiCloudClient`.
+3. Регион в persisted-сессии (`OttaiRegistry`): сохранить при логине, показать в настройках аккаунта, использовать для base URL до логина.
+4. Проверка: `OttaiRegionTests`-эквиваленты + `SyaiLoginErrorTests` зелёные; логин на ru.syai.com и api.syai.com не регрессирует.
+
+### WS-3. Приватность: redaction + telemetry consent + Keychain
+1. Единый redaction-слой (`OttaiRedact`) на все trace/os_log вызовы Ottai/Syai; аудит: сначала grep всех secret-carrying переменных в логах, потом код (dead code хуже чистого аудита).
+2. Telemetry tiers (minimal/standard/full) + consent-хранилище + gating `OttaiCloudUploader` (по умолчанию — решение пользователя, open question).
+3. Миграция секретов UserDefaults → Keychain через private bridge enum + one-time migration (сохранить совместимость обратного пути до отката; без разлогина пользователей).
+**Верификация:** `SyaiWireRedactionTests`-эквивалент; manual: логин → проверить логи на отсутствие MAC/токенов.
+
+### WS-4. Качество данных: plausibility guard + backfill
+1. Ввести `OttaiPlausibilityGuard` (порт `SyaiPlausibilityGuard` 1:1) ДОПОЛНИТЕЛЬНО к существующему `OttaiOutputFilter` (не заменять!).
+2. Сверить backfill/warmup-guard тесты донора с `OttaiStartupBackfillTests`; портировать grid-тесты.
+3. Session recovery: `SyaiSessionRetrying`-логика для revoked-сессий.
+
+### WS-5. Переработка монолита (после WS-0…WS-4, когда есть тестовый gate)
+1.Split `CGMOttaiTransmitter.swift` (178 КБ) по MARK-секциям в `CGMOttaiTransmitter+Connection/+Auth/+Activation/+Ingest/+Delivery.swift` (рецепт из скила: механический сплит с точным покрытием строк, private→internal, override stays в main file).
+2. Аналогично `OttaiCloudClient.swift` (95 КБ) → Account/Crypto/Telemetry extensions по структуре донора.
+3. После каждого файла: `plutil -lint` pbxproj → сборка → тесты.
+
+### WS-6. Опционально (по желанию)
+- Applicator QR-пейринг, simulation mode для симулятора, history store под xDrip-модель, lifecycle→xDrip statuses маппинг.
+
+---
+
+## 3. Порядок и верификация каждого WS
+- Каждый WS = отдельная ветка/коммит-серия; сборка всегда через Xcode GUI (standing rule), device-логи только через MCP GetConsoleOutput активной launch-сессии.
+- Критерий готовности WS-0…WS-4: все портированные тесты донора + существующие 7 Ottai-тестов зелёные; Gen1/EU Libre2 не регрессирует (running rule #2).
+- Финал: полная сборка workspace для device, установка, manual-прогон на живом сенсоре (только с согласия пользователя).
+
+## 4. Open questions (нужны ответы ДОWS-3/WS-6)
+1. **Telemetry consent:** отправлять ли readings в облако Syai по умолчанию (как сейчас — безусловно), или ввести tiers с consent-экраном (default minimal)?
+2. **Область:** только Syai-путь или также Ottai CN/Global (регион-модель затронет все три)?
+3. **Simulation mode** нужен?
+4. Какие версии прошивки у реальных сенсоров пользователя (V1.6/V1.7 — verified у донора; V1.8/V2.0 «supported, not yet tested»)?
+
+## 5. Риски
+- **Регресс Gen1 Libre 2 EU** — standing rule; все WS не должны трогать Libre2-путь; проверка test-прогоном.
+- **Двойные линии декода** (JugglucoNG OttaiFormula vs SyaiGlucoseDecoder) — не сливать до побайтового сравнения на фикстурах (WS-0 даст данные).
+- **License:** донор MIT (Nightscout Foundation) — сохранить head-атрибуции в перенесённых файлах; GPL-проект совместим.
+- **pbxproj churn:** Xcode dirty-serializes Localizable.xcstrings — проверять семантически перед revert (паттерн из скила).
+
+---
+## WS-0 статус: ВЫПОЛНЕН 2026-12-15 (не закоммичено — по требованию пользователя)
+- 45 vendored-файлов → `SyaiKit/` в app-таргете xdrip; коллизии переименованы: CRC16→SyaiCRC16, Calibration→SyaiCalibration; добавлен шим `SyaiKit/Shims/LocalizedStringShim.swift` (глобальная LocalizedString, Bundle.main).
+- 27 перенесённых тестов → `SyaiKitTests/` (таргет xdripTests), `@testable import xdrip`; фикстуры → `SyaiKitTests/Fixtures/` (резолвятся через #filePath, ресурс-фаза не нужна).
+- pbxproj: +73 fileref, +146 buildfile, +2 верхнеуровневые группы (SyaiKit, SyaiKitTests), sources phases обоих таргетов; plutil lint OK. Урок: в PBXSourcesBuildPhase `files = (...)` вставляются ТОЛЬКО ссылки `UUID /* name in Sources */,` — не полные PBXBuildFile-объявления (иначе парсер падает с «Unexpected character / at line 1»).
+- Тест-гейт: **257 passed / 0 failed / 4 skipped** (skip = SyaiLiveVerifyTests, нужен SYAI_LIVE=1). GroundTruth v16+v17 — зелёные.
+- Device-проверка: сборка+запуск на iPhone «Александр Репников» через Xcode GUI (RunProject, PID 20277, session 7936bc9200) — приложение в foreground, крэшей нет.
+- Git: НЕ коммитить и НЕ пушить (явное требование пользователя 15.12).

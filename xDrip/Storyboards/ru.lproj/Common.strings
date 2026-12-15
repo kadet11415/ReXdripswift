@@ -59,10 +59,10 @@
 /////////////////////////////////////////////////////////////////////////////////////////////
 
 /// the words in tight range
-"common_statistics_inTightRange" = "Tight Range";
+"common_statistics_inTightRange" = "Строгий диапазон";
 
 /// the words in user range
-"common_statistics_userRange" = "User Range";
+"common_statistics_userRange" = "Пользовательский диапазон";
 
 // Local therapy accessibility
 "therapy.estimatedIOB" = "Расчётный активный инсулин";
@@ -90,3 +90,75 @@
 /* Status label, including Direct to Watch in Advanced Settings. */
 "common_enabled" = "Включено";
 "common_disabled" = "Отключено";
+"common_dismiss" = "Закрыть";
+"common_value" = "Значение";
+"common_enterValue" = "Введите значение";
+"common_notRequired" = "Не требуется";
+"next" = "Далее";
+"common_checking" = "Проверка...";
+"common_notAvailable" = "Недоступно";
+"common_statistics_title" = "Статистика";
+"common_statistics_period" = "Период";
+"common_statistics_summary" = "Сводка";
+"common_statistics_trends" = "Тренды";
+"common_statistics_report" = "Отчёт";
+"common_statistics_section" = "Раздел";
+"common_statistics_timeInRange" = "Время в диапазоне";
+"common_statistics_timeInTightRange" = "Время в строгом диапазоне";
+"common_statistics_averageGlucose" = "Средняя глюкоза";
+"common_statistics_cgmEstimate" = "Оценка CGM";
+"common_statistics_dataCapture" = "Сбор данных";
+"common_statistics_targetLessThanOrEqual" = "Цель <=%@";
+"common_statistics_targetGreaterThanOrEqual" = "Цель >=%@";
+"common_statistics_ambulatoryGlucoseProfile" = "Амбулаторный профиль глюкозы";
+"common_statistics_insufficientAGPData" = "Недостаточно данных для процентного графика AGP";
+"common_statistics_insufficientData" = "Недостаточно данных";
+"common_statistics_cvTrend" = "Тренд CV";
+"common_statistics_dailyPattern" = "Дневной профиль";
+"common_statistics_averageFormat" = "Среднее %@";
+"common_statistics_dailyPatternFooter" = "Столбцы показывают дневной процент в диапазоне %@. Пунктирная линия отмечает клиническую цель 70%%.";
+"common_statistics_dailySummary" = "Дневная сводка";
+"common_statistics_bestDay" = "Лучший день";
+"common_statistics_mostLow" = "Наиболее низкий";
+"common_statistics_mostHigh" = "Наиболее высокий";
+"common_statistics_noDataTitle" = "Статистика недоступна";
+"common_statistics_noDataMessage" = "Для этого периода недостаточно сохранённых данных CGM.";
+"common_report_generateTitle" = "Создать отчёт";
+"common_report_generatingStatus" = "Создание клинического отчёта...";
+"common_report_generationFailedTitle" = "Не удалось создать отчёт";
+"common_report_patientName" = "Имя пациента";
+"common_report_patientNamePlaceholder" = "Имя пациента";
+"common_report_patientID" = "ID пациента";
+"common_report_patientIDPlaceholder" = "Медкарта / ID пациента";
+"common_report_notSet" = "Не задано";
+"common_report_patientSection" = "Пациент";
+"common_report_patientFooter" = "Данные пациента хранятся локально на этом устройстве и печатаются в шапке отчёта.";
+"common_report_period" = "Период отчёта";
+"common_report_paperSize" = "Размер бумаги";
+"common_report_language" = "Язык";
+"common_report_passwordToOpen" = "Пароль для открытия";
+"common_report_none" = "Нет";
+"common_report_options" = "Параметры отчёта";
+"common_report_willBePasswordProtected" = "Отчёт будет защищён паролем";
+"common_report_willNotBePasswordProtected" = "Отчёт не будет защищён паролем";
+"common_report_passwordFieldPlaceholder" = "Пароль для открытия PDF";
+"common_report_passwordConfirmationPlaceholder" = "Введите пароль ещё раз";
+"common_report_passwordFooter" = "Этот пароль используется только для следующего создаваемого PDF и не сохраняется.";
+"common_report_notEnoughData" = "Недостаточно данных";
+"common_report_unableToPrepareTitle" = "Не удалось подготовить отчёт";
+"common_report_shareAccessibility" = "Поделиться отчётом";
+"common_report_periodTitleFormat" = "Отчёт за %d дн.";
+"common_report_patientPeriodTitleFormat" = "%@ — %@";
+"common_report_passwordProtectionOpenError" = "Не удалось открыть PDF отчёта для защиты паролем.";
+"common_report_passwordProtectionWriteError" = "Не удалось создать защищённый паролем PDF отчёта.";
+"common_statistics_averageTDD" = "Средний TDD";
+"common_statistics_averageCarbs" = "Средние углеводы";
+"common_report_periodFooter" = "Для клинического CGM-отчёта рекомендуется 90 дней.";
+"common_report_aidPeriodFooter" = "Для данных лупинга рекомендуется 7 дней.";
+"common_report_aidPeriod" = "Данные лупинга";
+"common_report_notIncluded" = "Не включено";
+"common_statistics_tempBasalDelta" = "Дельта темп-базала";
+"common_statistics_waitingForGlucoseData" = "Ожидание данных глюкозы...";
+"common_statistics_estimatedA1cTrend" = "Оценка тренда HbA1c";
+"common_openingBackup" = "Открытие резервной копии…";
+"common_backupRestore" = "Резервное копирование и восстановление";

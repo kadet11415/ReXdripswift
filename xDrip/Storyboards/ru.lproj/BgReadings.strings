@@ -4,41 +4,41 @@
 /////////////////////////////////////////////////////////////////////////////////////////////
 
 /// timestamp of glucose reading
-"timestamp" = "Timestamp";
+"timestamp" = "Метка времени";
 "backfilledAtFooterFormat" = "Заполнено задним числом %@";
 
 /// glucose reading
-"glucoseReadingTitle" = "Glucose Reading";
+"glucoseReadingTitle" = "Показание глюкозы";
 
 /// which date should be selected
 "selectDate" = "Date";
 
 /// the raw data value of the glucose reading
-"rawData" = "Raw data";
+"rawData" = "Сырые данные";
 
 /// no readings are found for the selected date
-"noReadingsToShow" = "No readings to show...";
+"noReadingsToShow" = "Нет показаний для отображения...";
 
 /// device name of the transmitter used to send the glucose reading
 "deviceName" = "Device name";
 
 /// calculated value of the glucose readings
-"calculatedValue" = "Calculated value";
+"calculatedValue" = "Вычисленное значение";
 
 /// general glucose reading section header
-"generalSectionHeader" = "General";
+"generalSectionHeader" = "Общие";
 
 /// glucose reading
-"glucoseReadingsTitle" = "Glucose Readings";
+"glucoseReadingsTitle" = "Показания глюкозы";
 
 /// id of the glucose reading
 "id" = "ID";
 
 /// internal glucose reading data
-"internalDataSectionHeader" = "Internal data";
+"internalDataSectionHeader" = "Внутренние данные";
 
 /// the slope arrow of the glucose reading
-"slopeArrow" = "Slope arrow";
+"slopeArrow" = "Стрелка наклона";
 
 "glucoseRange" = "Диапазон глюкозы";
 "bgRangeUrgent" = "Срочно";
@@ -51,3 +51,12 @@
 "receivedViaWatchAtFooterFormat" = "Получено через Watch в %@";
 "backfilledViaWatchAtFooterFormat" = "Восстановлено через Watch в %@";
 "receivedViaWatch" = "Получено через Watch";
+"date" = "Дата";
+"glucoseValueSectionHeader" = "Значение глюкозы";
+"backfilled" = "Дозаполнено";
+"calibratedValue" = "Скалиброванное значение";
+"finalGlucose" = "Значение глюкозы";
+"rawValue" = "Сырое значение";
+"adjustedValue" = "Скорректированное значение";
+"smoothedValue" = "Сглаженное значение";
+"finalValue" = "Итоговое значение";

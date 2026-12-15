@@ -38,7 +38,7 @@ struct GlucoseReportAGPChartView: View {
         HStack(spacing: 8) {
             legendItem(color: GlucoseReportColors.agpOuterLine, title: "5-95%")
             legendItem(color: GlucoseReportColors.agpInnerLine, title: "25-75%")
-            legendItem(color: GlucoseReportColors.clinicalBlue, title: "Median")
+            legendItem(color: GlucoseReportColors.clinicalBlue, title: Texts_HomeView.median)
         }
     }
 

@@ -45,7 +45,7 @@ struct AidexDevicePickerView: View {
                     }
                 }
             }
-            .navigationTitle("Select Aidex Sensor")
+            .navigationTitle(Texts_BluetoothPeripheralsView.selectAidexSensor)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -1652,4 +1652,6 @@ class Texts_SettingsView {
     static let shareUploadReceiverNotAssigned = NSLocalizedString("settingsviews_shareUploadReceiverNotAssigned", tableName: filename, bundle: Bundle.main, value: "This receiver is not assigned to your Dexcom account. Register it using the official Dexcom app.", comment: "Dexcom Share upload settings")
     static let shareUploadConfigurationRequired = NSLocalizedString("settingsviews_shareUploadConfigurationRequired", tableName: filename, bundle: Bundle.main, value: "Enter your username, password and receiver serial number.", comment: "Dexcom Share upload settings")
 
+
+    static let settingsviews_tokenNotValid = NSLocalizedString("settingsviews_tokenNotValid", tableName: filename, bundle: Bundle.main, value: "Токен недействителен", comment: "")
 }

@@ -62,7 +62,7 @@ struct AIDStatusView: View {
             VStack {
                 // show a nice colourful header to represent the AID system being followed and the status.
                 AIDStatusBanner(
-                    systemName: deviceStatus.systemName() ?? "Status",
+                    systemName: deviceStatus.systemName() ?? Texts_HomeView.status,
                     detail: deviceStatus.appVersion?.components(separatedBy: "-").first,
                     statusTitle: deviceStatus.deviceStatusTitle(),
                     statusColor: deviceStatus.deviceStatusColor(),
@@ -91,38 +91,38 @@ struct AIDStatusView: View {
                 if pickerViewSelected == .deviceStatus {
                     // this is the main list view for all AID parameters
                     List {
-                        Section(header: Text("System Status")) {
+                        Section(header: Text(Texts_HomeView.systemStatus)) {
                             // if more than a few seconds difference between the last connection and last loop date, then show the connection separately
                             if deviceStatus.lastLoopDate.timeIntervalSince(deviceStatus.createdAt) > 5 {
-                                row(title: "Last cycle", data: "\(deviceStatus.createdAt.formatted(date: .omitted, time: .shortened)) (\(deviceStatus.createdAt.daysAndHoursAgo(appendAgo: true)))")
+                                row(title: Texts_HomeView.lastCycle, data: "\(deviceStatus.createdAt.formatted(date: .omitted, time: .shortened)) (\(deviceStatus.createdAt.daysAndHoursAgo(appendAgo: true)))")
                             }
                             
                             // show the last loop date only if it exists
                             if deviceStatus.lastLoopDate != .distantPast {
-                                row(title: "Last loop", data: "\(deviceStatus.lastLoopDate.formatted(date: .omitted, time: .shortened)) (\(deviceStatus.lastLoopDate.daysAndHoursAgo(appendAgo: true)))")
+                                row(title: Texts_HomeView.lastLoop, data: "\(deviceStatus.lastLoopDate.formatted(date: .omitted, time: .shortened)) (\(deviceStatus.lastLoopDate.daysAndHoursAgo(appendAgo: true)))")
                                 
                                 // if not, show the nil string rather than just hiding the row. This gives context.
                             } else {
-                                row(title: "Last loop", data: nilString)
+                                row(title: Texts_HomeView.lastLoop, data: nilString)
                             }
                             
                             // show the active profile if available (AAPS)
                             if let activeProfile = deviceStatus.activeProfile {
-                                row(title: "Active profile", data: activeProfile)
+                                row(title: Texts_HomeView.activeProfile, data: activeProfile)
                             }
                             
                             // show the override enabled if application (Loop)
                             if let overrideIsActive = deviceStatus.overrideActive, overrideIsActive, let overrideName = deviceStatus.overrideName {
                                 if let overrideMaxValue = deviceStatus.overrideMaxValue, let overrideMinValue = deviceStatus.overrideMinValue {
-                                    row(title: "Override", data: "\(overrideName) (\(overrideMinValue.mgDlToMmolAndToString(mgDl: isMgDl))-\(overrideMaxValue.mgDlToMmolAndToString(mgDl: isMgDl)))")
+                                    row(title: Texts_HomeView.override, data: "\(overrideName) (\(overrideMinValue.mgDlToMmolAndToString(mgDl: isMgDl))-\(overrideMaxValue.mgDlToMmolAndToString(mgDl: isMgDl)))")
                                 } else {
-                                    row(title: "Override", data: "\(overrideName)")
+                                    row(title: Texts_HomeView.override, data: "\(overrideName)")
                                 }
                             }
                             
                             if let error = deviceStatus.error {
                                 HStack(spacing: 8) {
-                                    Text("Error")
+                                    Text(Texts_HomeView.error)
                                     Spacer()
                                     Text(error)
                                         .foregroundColor(.red)
@@ -132,13 +132,13 @@ struct AIDStatusView: View {
                             }
                         }
                         
-                        Section(header: Text("Uploader")) {
+                        Section(header: Text(Texts_HomeView.uploader)) {
                             if let deviceName = deviceStatus.deviceName() {
-                                row(title: "Device", data: deviceName)
+                                row(title: Texts_HomeView.device, data: deviceName)
                             }
                             
                             HStack {
-                                Text("Battery")
+                                Text(Texts_HomeView.battery)
                                 
                                 Spacer()
                                 
@@ -160,12 +160,12 @@ struct AIDStatusView: View {
                         }
                         
                         Section(header: Text("\(deviceStatus.systemName() ?? "AID") Specific")) {
-                            row(title: "Basal rate", data: (deviceStatus.rate?.round(toDecimalPlaces: 2).description ?? "-") + " U/hr")
+                            row(title: Texts_HomeView.basalRate, data: (deviceStatus.rate?.round(toDecimalPlaces: 2).description ?? "-") + " U/hr")
                             
-                            row(title: "Duration", data: (deviceStatus.duration?.description ?? "-") + " mins")
+                            row(title: Texts_HomeView.duration, data: (deviceStatus.duration?.description ?? "-") + " mins")
                             
                             if let bolusVolume = deviceStatus.bolusVolume {
-                                row(title: "Auto-bolus given", data: bolusVolume.round(toDecimalPlaces: 2).description + " U")
+                                row(title: Texts_HomeView.autoBolusGiven, data: bolusVolume.round(toDecimalPlaces: 2).description + " U")
                             }
                             
                             row(title: "IOB", data: (deviceStatus.iob?.round(toDecimalPlaces: 2).stringWithoutTrailingZeroes ?? nilString) + " U")
@@ -185,26 +185,26 @@ struct AIDStatusView: View {
                             }
                             
                             if let currentTarget = deviceStatus.currentTarget {
-                                row(title: "Current target", data: "\(currentTarget.mgDlToMmolAndToString(mgDl: isMgDl)) \(isMgDl ? Texts_Common.mgdl : Texts_Common.mmol)")
+                                row(title: Texts_HomeView.currentTarget, data: "\(currentTarget.mgDlToMmolAndToString(mgDl: isMgDl)) \(isMgDl ? Texts_Common.mgdl : Texts_Common.mmol)")
                             }
                             
                             if let eventualBG = deviceStatus.eventualBG {
-                                row(title: "Eventual BG", data: "\(eventualBG.mgDlToMmolAndToString(mgDl: isMgDl)) \(isMgDl ? Texts_Common.mgdl : Texts_Common.mmol)")
+                                row(title: Texts_HomeView.eventualBG, data: "\(eventualBG.mgDlToMmolAndToString(mgDl: isMgDl)) \(isMgDl ? Texts_Common.mgdl : Texts_Common.mmol)")
                             }
                             
                             if let insulinReq = deviceStatus.insulinReq {
-                                row(title: "Required insulin", data: insulinReq.round(toDecimalPlaces: 2).description + " U")
+                                row(title: Texts_HomeView.requiredInsulin, data: insulinReq.round(toDecimalPlaces: 2).description + " U")
                             }
                         }
                         
-                        Section(header: Text("Pump")) {
+                        Section(header: Text(Texts_HomeView.pump)) {
                             // show the pump type if available
                             if let pumpModel = deviceStatus.pumpModel {
-                                row(title: "Model", data: "\(deviceStatus.pumpManufacturer ?? "") \(pumpModel)")
+                                row(title: Texts_HomeView.model, data: "\(deviceStatus.pumpManufacturer ?? "") \(pumpModel)")
                             }
                             
                             if let pumpStatus = deviceStatus.pumpStatus {
-                                row(title: "Status", data: pumpStatus.capitalized)
+                                row(title: Texts_HomeView.status, data: pumpStatus.capitalized)
                             }
                             
                             HStack {
@@ -234,7 +234,7 @@ struct AIDStatusView: View {
                             }
                             
                             if let baseBasalRate = deviceStatus.baseBasalRate {
-                                row(title: "Scheduled basal rate", data: baseBasalRate.round(toDecimalPlaces: 1).description + " U/hr")
+                                row(title: Texts_HomeView.scheduledBasalRate, data: baseBasalRate.round(toDecimalPlaces: 1).description + " U/hr")
                             }
                         }
                         
@@ -253,11 +253,11 @@ struct AIDStatusView: View {
                         }
                         
                         // Diagnostic timestamps
-                        Section(header: Text("Debug")) {
-                            row(title: "Last Nightscout check", data: deviceStatus.lastCheckedDate.formatted(date: .omitted, time: .standard))
-                            row(title: "Last device status update", data: deviceStatus.updatedDate.formatted(date: .omitted, time: .standard))
-                            row(title: "Created at", data: deviceStatus.createdAt.formatted(date: .omitted, time: .standard))
-                            row(title: "Last loop date", data: deviceStatus.lastLoopDate.formatted(date: .omitted, time: .standard))
+                        Section(header: Text(Texts_HomeView.debug)) {
+                            row(title: Texts_HomeView.lastNightscoutCheck, data: deviceStatus.lastCheckedDate.formatted(date: .omitted, time: .standard))
+                            row(title: Texts_HomeView.lastDeviceStatusUpdate, data: deviceStatus.updatedDate.formatted(date: .omitted, time: .standard))
+                            row(title: Texts_HomeView.created, data: deviceStatus.createdAt.formatted(date: .omitted, time: .standard))
+                            row(title: Texts_HomeView.lastLoopDate, data: deviceStatus.lastLoopDate.formatted(date: .omitted, time: .standard))
                         }
                         
                     }
@@ -266,25 +266,25 @@ struct AIDStatusView: View {
                 } else {
                     
                     if profile.profileName == nil {
-                        Text("No Profile Data Available")
+                        Text(Texts_HomeView.noProfileDataAvailable)
                             .foregroundStyle(Color(.systemRed))
                             .padding()
                     }
                     
                     List {
-                        Section(header: Text("Current Profile Information")) {
+                        Section(header: Text(Texts_HomeView.currentProfileInformation)) {
                             if let profileName = profile.profileName {
-                                row(title: "Name", data: profileName)
+                                row(title: Texts_HomeView.name, data: profileName)
                             }
                             
-                            row(title: "Started", data: profile.startDate != .distantPast ? "\(profile.startDate.daysAndHoursAgo(appendAgo: true))" : nilString)
+                            row(title: Texts_HomeView.started, data: profile.startDate != .distantPast ? "\(profile.startDate.daysAndHoursAgo(appendAgo: true))" : nilString)
                             
-                            row(title: "Stored by", data: profile.enteredBy ?? nilString)
+                            row(title: Texts_HomeView.storedBy, data: profile.enteredBy ?? nilString)
                             
-                            row(title: "Timezone", data: profile.timezone ?? nilString)
+                            row(title: Texts_HomeView.timezone, data: profile.timezone ?? nilString)
                             
                             if let isMgDl = profile.isMgDl {
-                                row(title: "Units", data: isMgDl ? Texts_Common.mgdl : Texts_Common.mmol)
+                                row(title: Texts_HomeView.units, data: isMgDl ? Texts_Common.mgdl : Texts_Common.mmol)
                             }
                             
                             if let dia = profile.dia {
@@ -294,7 +294,7 @@ struct AIDStatusView: View {
                             }
                         }
                         
-                        Section(header: Text("Scheduled Basal Rates")) {
+                        Section(header: Text(Texts_HomeView.scheduledBasalRates)) {
                             if let items = profile.basal {
                                 ForEach(items, id: \.self) { item in
                                     // conver timeAsSecondsFromMidnight to a real start time to show to the user
@@ -303,11 +303,11 @@ struct AIDStatusView: View {
                                     row(title: fromHour.formatted(date: .omitted, time: .shortened), data: "\(item.value.round(toDecimalPlaces: 2).description) U/hr")
                                 }
                             } else {
-                                Text("No basal rates in profile")
+                                Text(Texts_HomeView.noBasalRatesInProfile)
                             }
                         }
                         
-                        Section(header: Text("Scheduled ISF")) {
+                        Section(header: Text(Texts_HomeView.scheduledISF)) {
                             if let items = profile.sensitivity {
                                 ForEach(items, id: \.self) { item in
                                     // conver timeAsSecondsFromMidnight to a real start time to show to the user
@@ -316,11 +316,11 @@ struct AIDStatusView: View {
                                     row(title: fromHour.formatted(date: .omitted, time: .shortened), data: "\(item.value.stringWithoutTrailingZeroes) U")
                                 }
                             } else {
-                                Text("No ISF stored in profile")
+                                Text(Texts_HomeView.noISFInProfile)
                             }
                         }
                         
-                        Section(header: Text("Scheduled Carb Ratios")) {
+                        Section(header: Text(Texts_HomeView.scheduledCarbRatios)) {
                             if let items = profile.carbratio {
                                 ForEach(items, id: \.self) { item in
                                     // conver timeAsSecondsFromMidnight to a real start time to show to the user
@@ -329,7 +329,7 @@ struct AIDStatusView: View {
                                     row(title: fromHour.formatted(date: .omitted, time: .shortened), data: "\(item.value.round(toDecimalPlaces: 1).description) g")
                                 }
                             } else {
-                                Text("No carb ratios stored in profile")
+                                Text(Texts_HomeView.noCarbRatiosInProfile)
                             }
                         }
                     }
@@ -337,7 +337,7 @@ struct AIDStatusView: View {
             }
             .ipadReadableContentWidth(920)
             .background(ConstantsAppColors.groupedBackground.ignoresSafeArea())
-            .navigationTitle("Follow Status")
+            .navigationTitle(Texts_HomeView.followStatus)
             .toolbarBackground(ConstantsAppColors.groupedBackground, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {

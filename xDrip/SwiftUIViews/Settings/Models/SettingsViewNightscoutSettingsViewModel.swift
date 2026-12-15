@@ -338,7 +338,7 @@ class SettingsViewNightscoutSettingsViewModel {
                             
                             trace("in testNightscoutCredentials, Token is not valid, error = %{public}@", log: self.log, category: ConstantsLog.categoryNightscoutSettingsViewModel, type: .info, errorMessage)
                             
-                            self.callMessageHandlerInMainThread(title: "Token is not valid", message: errorMessage)
+                            self.callMessageHandlerInMainThread(title: Texts_SettingsView.settingsviews_tokenNotValid, message: errorMessage)
                             
                         } else {
                             

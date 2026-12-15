@@ -41,7 +41,7 @@
 "settingsviews_showStatistics" = "Статистика";
 "settingsviews_daysToUseStatisticsTitle" = "Дней для расчета";
 "settingsviews_daysToUseStatisticsMessage" = "Максимальное количество дней, которые мы должны попытаться использовать для расчета статистики?\n\n(Введите 0, чтобы рассчитать сегодня с полуночи)";
-"settingsviews_useIFCCGMI" = "GMI in mmols/mol";
+"settingsviews_useIFCCGMI" = "GMI в mmol/mol";
 "settingsviews_sectiontitletransmitter" = "Транисмиттер";
 "settingsviews_transmittertype" = "Тип трансмиттера";
 "settingsviews_transmitterid" = "Идентификатор трансмиттера";
@@ -134,54 +134,54 @@
 /////////////////////////////////////////////////////////////////////////////////////////////
 
 /// transmitter settings, to explain that the reset option only works for certain transmitters
-"settingsviews_resetDexcomTransmitterMessage" = "This option will attempt to reset your Anubis transmitter on the next connection.";
+"settingsviews_resetDexcomTransmitterMessage" = "Эта опция попытается сбросить ваш передатчик Anubis при следующем подключении.";
 
 /// data source settings, keep-alive mode is set to aggressive
 "settingsviews_followerKeepAliveTypeAggressiveMessage" = "Поддержание активности is set to aggressive.\n\nWhen the app is not on screen, we will aggressively attempt to keep it running for you in the background so that BG updates are received and alarms can be triggered.\n\nThis mode has a very noticeable impact on the battery of your device and should only be used if absolutely necessary.";
 
 /// libre link up follower settings, no active sensor
-"settingsviews_libreLinkUpNoActiveSensor" = "No active sensor data";
+"settingsviews_libreLinkUpNoActiveSensor" = "Нет данных активного сенсора";
 
 /// data source settings, keep-alive mode is set to disabled
 "settingsviews_followerKeepAliveTypeDisabledMessage" = "Поддержание активности is disabled.\n\nWhen the app is not on screen, no alarms, app badges, notifications or BG updates will take place.\n\nThe app will remain sleeping until you open it again.\n\nThis mode has very little impact on the battery of your device.";
 
 /// statistics settings, prefer time in tight range
-"settingsviews_timeInRangeTypeTightRange" = "Tight Range";
+"settingsviews_timeInRangeTypeTightRange" = "Строгий диапазон";
 
 /// data source settings, keep-alive mode is set to normal
-"settingsviews_followerKeepAliveTypeNormal" = "Normal";
+"settingsviews_followerKeepAliveTypeNormal" = "Обычный";
 
 /// data source settings, keep-alive mode is set to aggressive
-"settingsviews_followerKeepAliveTypeAggressive" = "Aggressive";
+"settingsviews_followerKeepAliveTypeAggressive" = "Агрессивный";
 
 /// statistics settings, prefer standard time in range
 "settingsviews_timeInRangeTypeStandardRange" = "Стандартный";
 
 /// statistics settings, the type of time in range selected
-"settingsviews_labelTimeInRangeType" = "Time In Range";
+"settingsviews_labelTimeInRangeType" = "Время в диапазоне";
 
 /// data source settings, enable background keep alive
 "settingsviews_labelfollowerKeepAliveType" = "Поддержание активности";
 
 /// this setting is required
-"settingsviews_valueIsRequired" = "⚠️ Required";
+"settingsviews_valueIsRequired" = "⚠️ Обязательно";
 
 /// treatments settings, offset the carb treatments on main chart
 
 /// When clicking the interval setting, a pop up asks for minimum number of minutes between two calendar events, this is the pop up message - this is used for setting the interval between two calendar events, Speak readings, Apple Watch
 
 /// statistics settings, prefer user-defined range
-"settingsviews_timeInRangeTypeUserDefinedRange" = "User Range";
+"settingsviews_timeInRangeTypeUserDefinedRange" = "Пользовательский диапазон";
 
 /// CGM data source settings, section title
 "settingsviews_sectionTitleDataSource" = "Источник данных";
 "settingsviews_dataSourceMasterDevicesFooter" = "Добавьте совместимые устройства на вкладке «Устройства».";
 
 /// follower settings, pop up that asks user to enter their username
-"settingsviews_enterUsername" = "Enter your username";
+"settingsviews_enterUsername" = "Введите имя пользователя";
 
 /// data source settings, show that Nightscout is disabled
-"settingsviews_nightscoutNotEnabledRowText" = "Disabled";
+"settingsviews_nightscoutNotEnabledRowText" = "Отключено";
 
 /// data source settings, keep-alive mode is set to use an external heartbeat
 "settingsviews_followerKeepAliveTypeHeartbeatMessage" = "Поддержание активности is set to use an external heartbeat.\n\nWhen the app is not on screen, the external heartbeat will wake it up in the background so that BG updates are received and alarms can be triggered.\n\nMake sure you add a valid heartbeat device in the Bluetooth screen.\n\nThis mode has very little impact on the battery of your device but will only work if a valid heartbeat is running.";
@@ -189,46 +189,46 @@
 /// When clicking the event interval setting, a pop up asks for minimum number of minutes between two events, this is the pop up message - this is used for setting the interval between two calendar events
 
 /// data source settings, enable Nightscout in the Nightscout section
-"settingsviews_nightscoutNotEnabled" = "Nightscout is disabled\n\nTo upload BG values to Nightscout, you must enable it in the Nightscout section.";
+"settingsviews_nightscoutNotEnabled" = "Nightscout отключён.\n\nЧтобы загружать значения BG в Nightscout, включите его в разделе Nightscout.";
 
 /// screen dimming is disabled
-"settingsviews_screenLockDimmingTypeDisabled" = "Disabled";
+"settingsviews_screenLockDimmingTypeDisabled" = "Отключено";
 
 /// When clicking the speak interval setting, a pop up asks for minimum number of minutes between two speech events, this is the pop up message - this is used for setting the interval between two spoken bg announcements
-"settingsviews_SpeakIntervalTitle" = "Speak Interval";
+"settingsviews_SpeakIntervalTitle" = "Интервал озвучивания";
 
 /// libre link up follower settings, pop up that asks user to enter their region
-"settingsviews_libreLinkUpReAcceptNeeded" = "Need to accept terms";
+"settingsviews_libreLinkUpReAcceptNeeded" = "Нужно принять условия";
 
 /// When clicking the interval setting, a pop up asks for minimum number of minutes between two bg announcements, this is the pop up message - this is used for setting the interval between two readings in BG announcements, Speak readings, Apple Watch
-"settingsviews_SpeakIntervalMessage" = "Minimum interval between two voice announcements";
+"settingsviews_SpeakIntervalMessage" = "Минимальный интервал между двумя голосовыми объявлениями";
 
 /// data source settings, the name of the person we are following
 "settingsviews_followerPatientName" = "Псевдоним";
 
 /// data source settings, keep-alive mode is set to disabled
-"settingsviews_followerKeepAliveTypeDisabled" = "Disabled";
+"settingsviews_followerKeepAliveTypeDisabled" = "Отключено";
 
 /// screen dimming is dark
-"settingsviews_screenLockDimmingTypeDark" = "Dark";
+"settingsviews_screenLockDimmingTypeDark" = "Тёмный";
 
 /// screen dimming is dimmed
-"settingsviews_screenLockDimmingTypeDimmed" = "Dimmed";
+"settingsviews_screenLockDimmingTypeDimmed" = "Приглушённый";
 
 /// data source settings, data source region
-"settingsviews_labelFollowerDataSourceRegion" = "Region";
+"settingsviews_labelFollowerDataSourceRegion" = "Регион";
 
 /// data source settings, data source
 "settingsviews_labelFollowerDataSourceType" = "Источник данных";
 
 /// data source settings, enable Nightscout upload
-"settingsviews_labelUploadDataToNightscout" = "Upload to Nightscout";
+"settingsviews_labelUploadDataToNightscout" = "Загрузка в Nightscout";
 
 /// data source settings, ask the user to enter the name of the person we are following if they want to - it's optional
-"settingsviews_followerPatientNameMessage" = "Here you can optionally write an alias for the person you are following.";
+"settingsviews_followerPatientNameMessage" = "Здесь можно дополнительно указать псевдоним человека, за которым вы следите.";
 
 /// follower settings, pop up that asks user to enter their password
-"settingsviews_enterPassword" = "Enter your password";
+"settingsviews_enterPassword" = "Введите пароль";
 
 /// The user needs to update their calendar permissions
 
@@ -241,7 +241,7 @@
 /// Should loop data be shared only every 5 minutes
 
 /// screen dimming is very dark
-"settingsviews_screenLockDimmingTypeVeryDark" = "Very Dark";
+"settingsviews_screenLockDimmingTypeVeryDark" = "Очень тёмный";
 
 // MARK: - Automatic Housekeeping
 "settingsviews_dataManagementStorageInfo" = "Хранилище";
@@ -430,7 +430,7 @@
 "settingsviews_nightscoutImportBatchProgress" = "Пакетный %1$d из %2$d";
 "settingsviews_nightscoutImportErrorServer" = "Nightscout вернул временную ошибку сервера (HTTP %d). Возобновите импорт позже.";
 "settingsviews_nightscoutImportErrorUnexpectedStatus" = "Nightscout вернул неожиданный ответ (HTTP %d).";
-"sensorNoiseSensitivity" = "Sensor Sensitivity";
+"sensorNoiseSensitivity" = "Чувствительность сенсора";
 "sensorNoiseSensitivitySensitive" = "Чувствительно";
 "sensorNoiseSensitivityNormal" = "Нормально";
 "sensorNoiseSensitivityPermissive" = "Допустимо";
@@ -519,7 +519,7 @@
 "therapy.smallCarbThreshold" = "Мало угл.";
 "therapy.treatmentThresholdsExplanation" = "Значения болюсов и углеводов ниже порогов скрыты на графике. Порог болюса также определяет малые болюсы в списке терапии. «Нет» показывает все значения.";
 
-"settingsviews_useIFCCA1C" = "HbA1c in mmols/mol";
+"settingsviews_useIFCCA1C" = "HbA1c в mmol/mol";
 
 "settingsviews_statisticsEstimate" = "Оценка глюкозы";
 
@@ -562,3 +562,74 @@
 "settingsviews_loopShareSmoothedLatestReadingDifferenceMessage" = "Приложение AID получит последнее показание глюкозы без сглаживания. Поэтому два приложения могут показывать разные значения.";
 "settingsviews_loopShareSmoothedLatestReadingEnabledMessage" = "Приложение AID получает сглаженное значение глюкозы, которое показывает %@. Оно будет использовать это значение для принятия решений о дозе инсулина.\n\nБыстрый рост или падение уровня глюкозы могут отображаться с небольшой задержкой, но сглаживание подавляет шум и резкие скачки сигнала.";
 "settingsviews_loopShareSmoothedLatestReadingWarning" = "Если сглаживание изменит последнее показание глюкозы, приложение AID получит скорректированное значение и использует его для принятия решений о дозе инсулина.";
+"settingsviews_glucoseRangesSectionFooter" = "Диапазоны глюкозы влияют только на цвета основного графика. Они не связаны со значениями тревог.";
+"settingsviews_issueReportSectionFooter" = "Не отправляйте Issue Report, если его не запросил разработчик xDrip4iOS, иначе отчёт будет автоматически удалён.";
+"settingsviews_followerKeepAliveTypeContinuous" = "Непрерывно";
+"settingsviews_followerKeepAliveTypeContinuousMessage" = "Keep-alive установлен в непрерывный.\n\nКогда приложения нет на экране, непрерывно воспроизводится тихий звук, чтобы максимально усилить попытки поддерживать обновления подписчиков и тревоги.\n\nЭтот режим не гарантирует, что iOS оставит приложение активным. Он сильнее всего влияет на заряд и должен использоваться только если Aggressive ненадёжен.";
+"settingsviews_medtrumSelectedPatient" = "Выбранный пациент";
+"settingsviews_medtrumSelectPatient" = "Выбрать пациента";
+"settingsviews_medtrumSelectPatientFromList" = "Выбрать пациента из списка";
+"settingsviews_homeScreenMainChartSectionFooter" = "Эти параметры управляют отображением данных глюкозы на основном графике.";
+"settingsviews_homeScreenScreenLockSectionTitle" = "Блокировка экрана";
+"settingsviews_homeScreenScreenLockSectionFooter" = "Эти параметры определяют поведение главного экрана, когда приложение оставлено открытым или заблокировано.";
+"settingsviews_sensorHealthNotifications" = "Предупреждения о здоровье сенсора";
+"settingsviews_sensorHealthNotificationsFooter" = "Управляет необязательными системными уведомлениями о длительном шуме сенсора, плоском сигнале и временных проблемах сенсора. Отказ сенсора/передатчика настраивается вместе с другими тревогами. Скрываемый баннер на главном экране остаётся доступен.";
+"settingsviews_urgentHighValueMessage" = "Введите значение глюкозы для срочного верхнего порога.";
+"settingsviews_highValueMessage" = "Введите значение глюкозы для верхнего порога.";
+"settingsviews_targetValueMessage" = "Установите 0, чтобы отключить цель";
+"settingsviews_lowValueMessage" = "Введите значение глюкозы для нижнего порога.";
+"settingsviews_urgentLowValueMessage" = "Введите значение глюкозы для срочного нижнего порога.";
+"settingsviews_labelAlgorithmType" = "Тип алгоритма";
+"settingsviews_labelCalibrationTitle" = "Калибровка сенсора";
+"settingsviews_labelCalibrationType" = "Тип калибровки";
+"calendarEventsSectionTitle" = "Общий календарь";
+"createCalendarEvent" = "Общий календарь";
+"infoCalendarAccessWriteOnly" = "Нельзя использовать общий календарь, пока не обновите разрешение на доступ к календарю с «Только добавление событий» на «Полный доступ».\n\nПерейдите в Настройки iPhone > Приложения > %@ > Календари и выберите «Полный доступ».";
+"settingsviews_CalenderIntervalTitle" = "Интервал событий";
+"settingsviews_CalenderIntervalMessage" = "Минимальный интервал между двумя событиями календаря";
+"settingsviews_infoContactsAccessRestricted" = "Не удаётся дать разрешение %@ на доступ к контактам. Возможно, действуют ограничения, например родительский контроль.";
+"settingsviews_contactImageSectionTitle" = "Изображение контакта";
+"settingsviews_contactImageCreatedByString" = "Контакт автоматически создан";
+"warningChangeFromMasterToFollowerDexcomShare" = "Переключение из Master в подписчика Dexcom Share остановит текущий сенсор и отключит «Загрузка в Dexcom Share». Продолжить?";
+"warningChangeToFollowerDexcomShare" = "Переключение в режим подписчика Dexcom Share отключит «Загрузка в Dexcom Share».";
+"enterNightscoutPortNumber" = "Введите номер порта";
+"nightscoutToken" = "Токен";
+"giveNightscoutToken" = "Введите токен";
+"settingsviews_storeFrequentReadingsInNightscout" = "Частые загрузки в Nightscout";
+"settingsviews_storeFrequentReadingsInHealthKitMessage" = "Этот параметр отменяет ограничение записи раз в 5 минут и позволяет чаще добавлять данные в Apple Health, например значения Libre 2 Direct с интервалом 60 секунд.\n\nВключайте его только если вам действительно нужны более частые данные. Большинству пользователей лучше оставить его отключённым.";
+"settingsviews_storeFrequentReadingsInHealthKit" = "Частые записи в HealthKit";
+"settingsviews_cleanDataDeviceStatus" = "Статус устройства";
+"settingsviews_cleanDataDeviceStatusDeleted" = "Статус устройства удалён";
+"settingsviews_nightscoutImportDeviceStatus" = "Статус устройства";
+"settingsviews_nightscoutImportDeviceStatusAdded" = "Статус устройства добавлен";
+"calendarShareAlias" = "Псевдоним";
+"calendarShareAliasMessage" = "Это имя отправляется устройствам-подписчикам.";
+"calendarShareConnectionFooter" = "Выберите общий календарь, к которому устройства-подписчики тоже имеют доступ. Для лучшей работы рекомендуется общий календарь iCloud.";
+"calendarShareStatus" = "Статус публикации";
+"calendarShareStatusFooter" = "Включение истории добавляет последние 5-минутные показания в каждый payload, чтобы подписчики могли заполнять пропущенные значения. Для надёжности выберите наименьший объём истории, который работает хорошо.";
+"calendarEventPreview" = "Событие календаря";
+"calendarEventSettingsFooter" = "Эти параметры меняют только видимый заголовок события календаря.";
+"calendarShareIncludeHistory" = "Включить историю";
+"settingsviews_displayVisualIndicatorInCalendarEvent" = "Визуальный индикатор";
+"calendarShareLastValue" = "Последнее значение";
+"calendarFollowHistoricalReadings" = "Исторические показания";
+"calendarFollowHistoricalCount" = "Количество";
+"calendarFollowFirstHistoricalReading" = "Первое показание";
+"calendarFollowNoHistoricalData" = "Исторические данные не найдены";
+"calendarFollowCalendarFooter" = "Выберите календарь, которым делится основной iPhone. Для лучших результатов используйте общий календарь iCloud.";
+"calendarFollowStatusFooter" = "Общий календарь считывает последние закодированные заметки событий из выбранного календаря при фоновых обновлениях.";
+"calendarFollowHistoricalReadingsFooter" = "Исторические показания из последнего payload импортируются только если их нет локально.";
+"settingsviews_shareUploadAccountVerified" = "Аккаунт подтверждён";
+"settingsviews_shareUploadUnchecked" = "Не проверено";
+"settingsviews_shareUploadPaused" = "Приостановлено по расписанию";
+"settingsviews_shareUploadLocalOnly" = "Загрузка в Dexcom Share доступна только при локальном источнике глюкозы.";
+"settingsviews_shareUploadCheckFooter" = "Test Connection проверяет ваш аккаунт. Серийный номер приёмника проверяется при загрузке показаний.";
+"settingsviews_shareUploadLastConnection" = "Последнее успешное подключение";
+"settingsviews_shareUploadLastUpload" = "Последняя успешная загрузка";
+"settingsviews_shareUploadError" = "Ошибка загрузки";
+"settingsviews_shareUploadNever" = "Пока нет";
+"settingsviews_shareUploadReceiverNotAssigned" = "Этот приёмник не привязан к вашему аккаунту Dexcom. Зарегистрируйте его в официальном приложении Dexcom.";
+"settingsviews_shareUploadConfigurationRequired" = "Введите имя пользователя, пароль и серийный номер приёмника.";
+"settingsviews_shareUploadFailed" = "Загрузка не удалась";
+"settingsviews_shareUploadTooLarge" = "Dexcom Share отклонил слишком большой объём данных.";
+"settingsviews_tokenNotValid" = "Токен недействителен";

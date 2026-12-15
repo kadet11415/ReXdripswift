@@ -130,10 +130,10 @@ struct GlucoseReportClinicalPageView: View {
             sectionTitle("Event Analysis")
 
             HStack(spacing: 8) {
-                eventTile(title: "Hypoglycaemia", value: "\(analytics.lowEventCount)", detail: "<70 mg/dL events", rate: eventsPerWeek(analytics.lowEventCount), indicatorColor: GlucoseReportColors.low)
-                eventTile(title: "Clinically Significant Low", value: "\(analytics.veryLowEventCount)", detail: "<54 mg/dL events", rate: eventsPerWeek(analytics.veryLowEventCount), indicatorColor: GlucoseReportColors.veryLow)
-                eventTile(title: "Hyperglycaemia", value: "\(analytics.highEventCount)", detail: ">180 mg/dL events", rate: eventsPerWeek(analytics.highEventCount), indicatorColor: GlucoseReportColors.high)
-                eventTile(title: "Marked Hyperglycaemia", value: "\(analytics.veryHighEventCount)", detail: ">250 mg/dL events", rate: eventsPerWeek(analytics.veryHighEventCount), indicatorColor: GlucoseReportColors.veryHigh)
+                eventTile(title: Texts_HomeView.hypoglycaemia, value: "\(analytics.lowEventCount)", detail: "<70 mg/dL events", rate: eventsPerWeek(analytics.lowEventCount), indicatorColor: GlucoseReportColors.low)
+                eventTile(title: Texts_HomeView.clinicallySignificantLow, value: "\(analytics.veryLowEventCount)", detail: "<54 mg/dL events", rate: eventsPerWeek(analytics.veryLowEventCount), indicatorColor: GlucoseReportColors.veryLow)
+                eventTile(title: Texts_HomeView.hyperglycaemia, value: "\(analytics.highEventCount)", detail: ">180 mg/dL events", rate: eventsPerWeek(analytics.highEventCount), indicatorColor: GlucoseReportColors.high)
+                eventTile(title: Texts_HomeView.markedHyperglycaemia, value: "\(analytics.veryHighEventCount)", detail: ">250 mg/dL events", rate: eventsPerWeek(analytics.veryHighEventCount), indicatorColor: GlucoseReportColors.veryHigh)
             }
 
             Text("Events are counted as separated excursions when readings cross a threshold and are more than 15 minutes from the previous matching excursion.")

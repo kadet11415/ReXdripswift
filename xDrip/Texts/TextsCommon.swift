@@ -555,4 +555,8 @@ class Texts_Common {
     static let notAvailable = {
         return NSLocalizedString("common_notAvailable", tableName: filename, bundle: Bundle.main, value: "Not Available", comment: "not available")
     }()
+
+    static let common_openingBackup = NSLocalizedString("common_openingBackup", tableName: filename, bundle: Bundle.main, value: "Opening backup…", comment: "")
+
+    static let common_backupRestore = NSLocalizedString("common_backupRestore", tableName: filename, bundle: Bundle.main, value: "Резервное копирование и восстановление", comment: "")
 }

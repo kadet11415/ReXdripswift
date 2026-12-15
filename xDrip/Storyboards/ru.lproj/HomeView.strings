@@ -44,34 +44,34 @@
 /////////////////////////////////////////////////////////////////////////////////////////////
 
 /// if web oop enabled, and also if transmitter supports this, user clicks calibrate button, but calibration is not possible
-"calibrationNotNecessary" = "When using the native transmitter algorithm, manual calibration is not available.\n\nIf you want to calibrate, you can switch to the xDrip algorithm in the transmitter screen (if available).";
+"calibrationNotNecessary" = "При использовании родного алгоритма передатчика ручная калибровка недоступна.\n\nЕсли хотите калибровать, можно переключиться на алгоритм xDrip на экране передатчика (если доступно).";
 
 /// nightscout is not enabled
-"nightscoutNotEnabled" = "Nightscout is disabled";
+"nightscoutNotEnabled" = "Nightscout отключён";
 
 /// After clicking scan button, this message will appear
-"hidingUrlForXSeconds" = "Hiding URL for %@s...";
+"hidingUrlForXSeconds" = "URL скрыт на %@ с...";
 
 /// no sensor data is available
-"noSensorData" = "No sensor data";
+"noSensorData" = "Нет данных сенсора";
 
 /// status info : literally 'Sensor Duration'
-"sensorDuration" = "Sensor Duration";
+"sensorDuration" = "Длительность сенсора";
 
 /// nightscout is not enabled
-"nightscoutURLMissing" = "URL missing";
+"nightscoutURLMissing" = "URL отсутствует";
 
 /// ask the user to disconnect and reconnect the sensor
-"reconnectLibreDataSource" = "Disconnect and reconnect Libre sensor";
+"reconnectLibreDataSource" = "Отключить и переподключить сенсор Libre";
 
 /// username and/or password is missing for librelinkup
-"followerAccountCredentialsMissing" = "Username/password missing";
+"followerAccountCredentialsMissing" = "Имя пользователя/пароль отсутствуют";
 
 /// no data source is enabled or connected
-"noDataSourceConnected" = "No CGM data source connected";
+"noDataSourceConnected" = "Источник данных CGM не подключён";
 
-"postProcessingFiveMinuteReadings" = "5-minute readings";
-"postProcessingAlgorithm" = "Algorithm";
+"postProcessingFiveMinuteReadings" = "5-минутные показания";
+"postProcessingAlgorithm" = "Алгоритм";
 "sensorLifetimeRemainingFormat" = "Осталось %@";
 "postProcessingAlgorithmSavitzkyGolay" = "Savitzky-Golay";
 "postProcessingAlgorithmSavitzkyGolayDescription" = "Фильтр Хэмпела сначала ослабляет единичные выбросы. Затем фильтр Савицкого-Голея сглаживает кривую, сохраняя общую форму пиков и провалов.";
@@ -92,7 +92,7 @@
 "sensorNoiseHistoryCurrentTitle" = "Текущие измерения";
 "sensorNoiseHistoryChartTitle" = "Шум во времени";
 "sensorNoiseHistoryRangeTitle" = "Период";
-"sensorNoiseHistoryDayRange" = "1d";
+"sensorNoiseHistoryDayRange" = "1д";
 "sensorNoiseHistoryThreeDayRange" = "3 дн.";
 "sensorNoiseHistoryWeekRange" = "7 дн.";
 "sensorNoiseHistoryAllRange" = "Всё";
@@ -104,14 +104,14 @@
 "sensorNoiseHistoryChartAccessibility" = "График истории шума сенсора";
 "pumpBattery" = "Батарея";
 "pumpReservoir" = "Резервуар";
-"sensorManagementSessionLifetime" = "Elapsed / Remaining";
-"sensorManagementSessionDetails" = "Session Details";
-"sensorManagementCalibrationOpenTitle" = "Calibration Details";
-"sensorManagementCGMType" = "CGM Type";
+"sensorManagementSessionLifetime" = "Прошло / Осталось";
+"sensorManagementSessionDetails" = "Детали сессии";
+"sensorManagementCalibrationOpenTitle" = "Детали калибровки";
+"sensorManagementCGMType" = "Тип CGM";
 "sensorManagementLastCalibration" = "Последняя";
-"sensorManagementStatusActive" = "Sensor Active";
-"sensorManagementStarted" = "Started";
-"sensorManagementEnds" = "Ends";
+"sensorManagementStatusActive" = "Сенсор активен";
+"sensorManagementStarted" = "Начало";
+"sensorManagementEnds" = "Конец";
 "sensorHealthPersistentNoiseTitle" = "Очень высокий шум сенсора";
 "sensorHealthPersistentNoiseGuidance" = "Очень высокий шум в течение 12 часов. Если он сохраняется, рассмотрите замену сенсора.";
 "sensorHealthFlatlineTitle" = "Сигнал сенсора не меняется";
@@ -233,3 +233,126 @@
 "postProcessingCurveShape" = "Форма";
 "postProcessingOffsetBgCheckHint" = "Рекомендуется один недавний замер глюкозы крови";
 "postProcessingScaleBgCheckHint" = "Рекомендуются два недавних замера глюкозы крови";
+"waitingForCGMConnection" = "Ожидание подключения CGM...";
+"waitingForDataSource" = "CGM подключён. Ожидание данных...";
+"followerAccountCredentialsInvalid" = "Неверный аккаунт";
+"showHideItemsTitle" = "Быстрое показ/скрытие";
+"showHideHomeScreenTitle" = "Главный экран";
+"showHideHomeScreenFooter" = "Показывать или скрывать основные элементы главного экрана; полезно на iPhone с небольшим экраном";
+"showHideStandByModeTitle" = "Режим StandBy";
+"showHideStandByModeFooter" = "Определяет, как отображается режим StandBy, если он включён в настройках iPhone";
+"postProcessingTitle" = "Коррекция глюкозы";
+"postProcessingPreviewHours" = "Часов предпросмотра";
+"postProcessingScale" = "Масштаб";
+"postProcessingShape" = "Акцент";
+"postProcessingShapeExplanation" = "Акцент определяет, на каком участке масштаба сильнее всего влияет на кривую. Это помогает, если сенсор завышает или занижает значения сильнее остального диапазона.";
+"postProcessingSofterHighs" = "Высокие";
+"postProcessingSofterHighsDescription" = "Сильнее применяет эффект масштаба при высоких значениях глюкозы и слабее при низких.";
+"postProcessingNeutral" = "Обычный";
+"postProcessingNeutralDescription" = "Равномерно применяет эффект масштаба во всём диапазоне глюкозы.";
+"postProcessingSofterLows" = "Низкие";
+"postProcessingSofterLowsDescription" = "Сильнее применяет эффект масштаба при низких значениях глюкозы и слабее при высоких.";
+"postProcessingStrength" = "Сила";
+"postProcessingApplyFrom" = "Применять с";
+"postProcessingNow" = "Сейчас";
+"postProcessingApply" = "Применить";
+"postProcessingDexcomShareDataNotUpdated" = "Данные Dexcom Share не будут обновлены";
+"postProcessingOriginal" = "Исходная";
+"postProcessingAdjusted" = "Скорректированная";
+"postProcessingSmoothed" = "Сглаженная";
+"postProcessingUpdateAllReadingsLastPeriod" = "Перезаписать все значения за последние %@";
+"postProcessingNightscoutDataNotUpdated" = "Данные Nightscout не будут обновлены";
+"postProcessingMasterNightscoutUploadDisabled" = "Загрузка в Nightscout отключена";
+"postProcessingOriginalGlucose" = "Исходная глюкоза";
+"postProcessingAdjustedGlucose" = "Скорректированная глюкоза";
+"postProcessingEnterValue" = "Введите значение";
+"postProcessingEnterGlucose" = "Введите глюкозу";
+"postProcessingNoCurrentValues" = "Нет текущих значений";
+"postProcessingValidGlucoseRange" = "Введите значение между %@ и %@";
+"postProcessingAdjustmentDisabledBecauseSensorIsCalibrated" = "Коррекция отключена, потому что этот сенсор уже использует свою калибровку.";
+"postProcessingAdjustmentDisabledUseNativeAlgorithm" = "Коррекция отключена, потому что этот сенсор уже использует свою калибровку. Смените на родной алгоритм, чтобы разрешить коррекцию глюкозы.";
+"postProcessingReadingFrequency" = "Частота измерений";
+"showTreatments" = "Показать вмешательства";
+"sensorRemaining" = "Остаток сенсора";
+"remaining" = "осталось";
+"noDataSourceConnectedWatch" = "Откройте приложение iOS";
+"snoozeAllTitle" = "Отложить все";
+"snoozeAllDisabled" = "Отложение всех отключено";
+"snoozeAllSnoozed" = "Все тревоги отложены!";
+"snoozeAllSnoozedUntil" = "Отложено до %@";
+"snoozeUrgentAlarms" = "Только срочные тревоги";
+"sensorNoiseHistoryPersistentCompact" = "12 ч";
+"sensorManagementNoisePersistent" = "Последние 12 часов";
+"sensorNoiseHistoryFooter" = "График показывает 30-минутный джиттер, скользящее 4-часовое значение и 12-часовую медиану, используемые для предупреждений о постоянном шуме. Более низкие значения — более гладко. Это не измеряет точность глюкозы.";
+"sensorManagementCalibrationValue" = "Значение калибровки";
+"sensorManagementCalibrationStableTrend" = "Стабильный тренд";
+"sensorManagementCalibrationSlightlyLow" = "Слегка ниже";
+"sensorManagementCalibrationSlightlyHigh" = "Слегка выше";
+"sensorManagementCalibrationNoReading" = "Нет показания";
+"sensorManagementCalibrationGood" = "Хорошо";
+"sensorManagementCalibrationNoTrend" = "Нет тренда";
+"sensorManagementCalibrationStale" = "Устарело";
+"sensorManagementCalibrationStable" = "Стабильно";
+"sensorManagementCalibrationFallingFast" = "Быстро падает";
+"sensorManagementCalibrationFalling" = "Падает";
+"sensorManagementCalibrationRisingFast" = "Быстро растёт";
+"sensorManagementCalibrationRising" = "Растёт";
+"sensorManagementCalibrationFlatline" = "Плоская линия";
+"sensorManagementCalibrationBG" = "BG";
+"sensorManagementCalibrationRaw" = "Сырое";
+"sensorManagementCalibrationSlope" = "Наклон";
+"sensorManagementCalibrationIntercept" = "Свободный член";
+"sensorManagementCalibrationReadinessBad" = "Сейчас калибровка, скорее всего, будет неточной. Пожалуйста, подождите.";
+"sensorManagementCalibrationReadinessCaution" = "Калибровка может быть менее надёжной. Подождать, возможно, лучше.";
+"sensorManagementCalibrationReadinessGood" = "Сейчас хорошее время для калибровки.";
+"sensorManagementCalibrationSafetyFooter" = "Калибруйте только если понимаете, как делать это безопасно.";
+"sensorManagementLargeCalibrationDifferenceWarningFormat" = "Возможно, эта калибровка не сработает. Старайтесь менять калибровку не более чем на %@ за раз.";
+"sensorHealthTestPersistentNoise" = "Тест постоянного шума через 5 секунд";
+"sensorHealthTestFlatline" = "Тест плоского сигнала через 5 секунд";
+"sensorHealthTestTemporaryIssue" = "Тест временной проблемы через 5 секунд";
+"sensorHealthTestSensorFailure" = "Тест отказа сенсора через 5 секунд";
+"sensorHealthTestTransmitterFailure" = "Тест отказа передатчика через 5 секунд";
+"systemStatus" = "System Status";
+"error" = "Error";
+"uploader" = "Uploader";
+"battery" = "Battery";
+"pump" = "Pump";
+"debug" = "Debug";
+"noProfileDataAvailable" = "No Profile Data Available";
+"currentProfileInformation" = "Current Profile Information";
+"scheduledBasalRates" = "Scheduled Basal Rates";
+"noBasalRatesInProfile" = "No basal rates in profile";
+"scheduledISF" = "Scheduled ISF";
+"noISFInProfile" = "No ISF stored in profile";
+"scheduledCarbRatios" = "Scheduled Carb Ratios";
+"noCarbRatiosInProfile" = "No carb ratios stored in profile";
+"followStatus" = "Follow Status";
+"activeProfile" = "Active profile";
+"autoBolusGiven" = "Auto-bolus given";
+"basalRate" = "Basal rate";
+"created" = "Created at";
+"currentTarget" = "Current target";
+"device" = "Device";
+"duration" = "Duration";
+"eventualBG" = "Eventual BG";
+"lastNightscoutCheck" = "Last Nightscout check";
+"lastCycle" = "Last cycle";
+"lastDeviceStatusUpdate" = "Last device status update";
+"lastLoop" = "Last loop";
+"lastLoopDate" = "Last loop date";
+"model" = "Model";
+"name" = "Name";
+"override" = "Override";
+"requiredInsulin" = "Required insulin";
+"scheduledBasalRate" = "Scheduled basal rate";
+"started" = "Started";
+"status" = "Status";
+"storedBy" = "Stored by";
+"timezone" = "Timezone";
+"units" = "Units";
+"basal" = "Basal";
+"clinicallySignificantLow" = "Clinically Significant Low";
+"hyperglycaemia" = "Hyperglycaemia";
+"hypoglycaemia" = "Hypoglycaemia";
+"markedHyperglycaemia" = "Marked Hyperglycaemia";
+"median" = "Median";

@@ -122,3 +122,11 @@ xdripswift.wiki/
 commit.txt
 
 *.bak
+
+
+#####
+# Build artifacts (not for git)
+XCBuildData/
+ExplicitPrecompiledModules/
+SwiftExplicitPrecompiledModules/
+.rwtest

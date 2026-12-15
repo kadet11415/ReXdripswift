@@ -254,7 +254,7 @@ struct RootTabDependencies {
                     type: .error,
                     description
                 )
-                presentAlert(title: "Backup & Restore", message: error.localizedDescription)
+                presentAlert(title: Texts_Common.common_backupRestore, message: error.localizedDescription)
             }
         }
     }
@@ -381,7 +381,7 @@ struct RootTabView: View {
                             ProgressView()
                                 .controlSize(.large)
                                 .tint(.white)
-                            Text("Opening backup…")
+                            Text(Texts_Common.common_openingBackup)
                                 .foregroundStyle(.white)
                         }
                     }

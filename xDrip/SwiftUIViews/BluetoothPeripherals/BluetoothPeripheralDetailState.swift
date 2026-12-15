@@ -848,7 +848,7 @@ private extension BluetoothPeripheralDetailState {
 
         if expectedBluetoothPeripheralType == .SibionicsCNType {
             return isScanning
-                ? BluetoothPeripheralConnectButtonState(title: "Stop scanning", isEnabled: true, isStopAction: true, tintColor: .red)
+                ? BluetoothPeripheralConnectButtonState(title: Texts_BluetoothPeripheralsView.stopScanning, isEnabled: true, isStopAction: true, tintColor: .red)
                 : BluetoothPeripheralConnectButtonState(title: Texts_BluetoothPeripheralView.scan, isEnabled: true)
         }
 
@@ -1081,7 +1081,7 @@ private extension BluetoothPeripheralDetailState {
                 pendingAlert = BluetoothPeripheralDetailAlert(title: "GS1 setup incomplete", message: "A valid box code, MAC and selected Bluetooth device are required.")
                 return
             }
-            pendingAlert = BluetoothPeripheralDetailAlert(title: "Connect factory 14-day GS1 CN",
+            pendingAlert = BluetoothPeripheralDetailAlert(title: Texts_BluetoothPeripheralsView.connectFactory14dayGS1CN,
                 message: "Confirm that this is the Chinese factory 14-day GS1. The first connection may start an unused sensor. Warm-up is 60 minutes from the original start. EU, GS1-7, GS1-10, SIB2 and V120 are not supported by this integration. The original sensor start is preserved.",
                 primaryButtonTitle: "Connect", primaryAction: { [weak self, weak device] in
                     guard let self, let device else { return }
@@ -3069,7 +3069,7 @@ private extension BluetoothPeripheralDetailState {
         // Battery level (from transmitter)
         if let tx = aidexTransmitter, tx.batteryMillivolts > 0 {
             let volts = String(format: "%.2f", Double(tx.batteryMillivolts) / 1000.0)
-            infoRows.append(row(id: "aidex-battery", title: "Battery", detail: "\(volts) V"))
+            infoRows.append(row(id: "aidex-battery", title: Texts_BluetoothPeripheralsView.battery, detail: "\(volts) V"))
         }
 
         // Sensor age / remaining (from transmitter)
@@ -3077,10 +3077,10 @@ private extension BluetoothPeripheralDetailState {
             let ageHours = tx.sensorAgeHours
             let remainingHours = tx.sensorRemainingHours
             if ageHours > 0 {
-                infoRows.append(row(id: "aidex-age", title: "Sensor Age", detail: "\(ageHours)h"))
+                infoRows.append(row(id: "aidex-age", title: Texts_BluetoothPeripheralsView.sensorAge, detail: "\(ageHours)h"))
             }
             if remainingHours > 0 {
-                infoRows.append(row(id: "aidex-remaining", title: "Sensor Remaining", detail: "\(remainingHours)h"))
+                infoRows.append(row(id: "aidex-remaining", title: Texts_BluetoothPeripheralsView.sensorRemaining, detail: "\(remainingHours)h"))
             }
         }
 
@@ -3090,12 +3090,12 @@ private extension BluetoothPeripheralDetailState {
         // Reset Sensor (factory reset) — available when connected
         actionRows.append(row(
             id: "aidex-reset",
-            title: "Reset Sensor",
+            title: Texts_BluetoothPeripheralsView.resetSensor,
             detail: "Factory reset (CLEAR_STORAGE + unpair). Use before transferring to another phone.",
             isEnabled: isConnected,
             action: { [weak self] in
                 self?.pendingAlert = BluetoothPeripheralDetailAlert(
-                    title: "Reset Sensor",
+                    title: Texts_BluetoothPeripheralsView.resetSensor,
                     message: "This will factory-reset the sensor (CLEAR_STORAGE + unpair bond). Use this before transferring to another phone. Continue?",
                     primaryButtonTitle: "Reset",
                     primaryAction: { [weak self] in
@@ -3110,12 +3110,12 @@ private extension BluetoothPeripheralDetailState {
         // Unpair Sensor — available when connected
         actionRows.append(row(
             id: "aidex-unpair",
-            title: "Unpair Sensor",
+            title: Texts_BluetoothPeripheralsView.unpairSensor,
             detail: "Remove SMP bond at OS level + clear stored keys.",
             isEnabled: isConnected,
             action: { [weak self] in
                 self?.pendingAlert = BluetoothPeripheralDetailAlert(
-                    title: "Unpair Sensor",
+                    title: Texts_BluetoothPeripheralsView.unpairSensor,
                     message: "This will remove the SMP bond and clear stored keys. The sensor will need re-pairing to reconnect. Continue?",
                     primaryButtonTitle: "Unpair",
                     primaryAction: { [weak self] in
@@ -3140,7 +3140,7 @@ private extension BluetoothPeripheralDetailState {
         if !actionRows.isEmpty {
             sections.append(BluetoothPeripheralDetailSection(
                 id: "aidex-actions",
-                title: "Actions",
+                title: Texts_BluetoothPeripheralsView.actions,
                 rows: actionRows
             ))
         }
@@ -3247,14 +3247,14 @@ private extension BluetoothPeripheralDetailState {
             sensorInfoRows = [
                 row(
                     id: "ottai-sensor-activated",
-                    title: "Activated",
+                    title: Texts_BluetoothPeripheralsView.activated,
                     detail: activatedDetail,
                     showsDisclosure: true,
                     action: { [weak self] in self?.showOttaiSensorInfo(for: ottai) }
                 ),
                 row(
                     id: "ottai-sensor-valid-until",
-                    title: "Expected end",
+                    title: Texts_BluetoothPeripheralsView.expectedEnd,
                     detail: validDetail,
                     showsDisclosure: true,
                     action: { [weak self] in self?.showOttaiSensorInfo(for: ottai) }
@@ -3263,7 +3263,7 @@ private extension BluetoothPeripheralDetailState {
         }
 
         let nfcWakeRows: [BluetoothPeripheralDetailRow] = OttaiNFCWake.requiresWake(apiBase: OttaiRegistry.loadApiBase()) ? [
-            row(id: "ottai-nfc-wake", title: "Wake sensor with NFC",
+            row(id: "ottai-nfc-wake", title: Texts_BluetoothPeripheralsView.wakeSensorWithNFC,
                 detail: ottaiNFCWakeMessage ?? (OttaiNFCWake.enabledInThisBuild
                     ? "Apply the NFC field, then check Bluetooth and activate"
                     : "Requires NFC-enabled signing — tap for details"),
@@ -3272,14 +3272,14 @@ private extension BluetoothPeripheralDetailState {
         ] : []
 
         var sensorRows = [
-            row(id: "ottai-sensor-id", title: "Sensor ID", detail: sensorId.isEmpty ? "Not set" : sensorId),
+            row(id: "ottai-sensor-id", title: Texts_BluetoothPeripheralsView.sensorID, detail: sensorId.isEmpty ? "Not set" : sensorId),
             row(id: "ottai-next-step", title: step.title, detail: ottaiBusyMessage ?? step.detail,
                 detailLineLimit: 3, showsDisclosure: step.hasAction && !busy, isEnabled: !busy,
                 action: step.hasAction ? { [weak self] in self?.performOttaiSetupStep(for: ottai) } : nil)
         ]
         if canPrepareNewOttaiGlobalSensor(for: ottai) {
             sensorRows.append(row(
-                id: "ottai-prepare-new-global", title: "Prepare new sensor",
+                id: "ottai-prepare-new-global", title: Texts_BluetoothPeripheralsView.prepareNewSensor,
                 detail: "For a new unused Global sensor; activation is confirmed separately",
                 detailLineLimit: 3, showsDisclosure: true, isEnabled: !busy,
                 action: { [weak self] in self?.requestOttaiNewSensorPreparation(for: ottai) }
@@ -3294,7 +3294,7 @@ private extension BluetoothPeripheralDetailState {
             action: { [weak self] in self?.requestOttaiLifetimeExtension(for: ottai) }
         ))
         if !sensorId.isEmpty {
-            sensorRows.append(row(id: "ottai-change-sensor", title: "Change sensor",
+            sensorRows.append(row(id: "ottai-change-sensor", title: Texts_BluetoothPeripheralsView.changeSensor,
                 detail: "Use another sensor ID", showsDisclosure: true, isEnabled: !busy,
                 action: { [weak self] in self?.requestOttaiCloudId(for: ottai) }))
         }
@@ -3302,7 +3302,7 @@ private extension BluetoothPeripheralDetailState {
         if storedMaterials.hasAll {
             sensorRows.append(row(
                 id: "ottai-export-materials",
-                title: "Export materials",
+                title: Texts_BluetoothPeripheralsView.exportMaterials,
                 detail: "A portable file with the sensor's Bluetooth keys; another device can import it without a server",
                 detailLineLimit: 3, showsDisclosure: true, isEnabled: !busy,
                 action: { [weak self] in self?.requestOttaiExportMaterials(for: ottai) }
@@ -3310,43 +3310,43 @@ private extension BluetoothPeripheralDetailState {
         }
         sensorRows.append(row(
             id: "ottai-import-materials",
-            title: "Import materials",
+            title: Texts_BluetoothPeripheralsView.importMaterials,
             detail: "Choose a materials file exported from another device; no server or login is needed here",
             detailLineLimit: 3, showsDisclosure: true, isEnabled: !busy,
             action: { [weak self] in self?.requestOttaiImportMaterials(for: ottai) }
         ))
         let sensorSection = BluetoothPeripheralDetailSection(
-            id: "ottai-sensor", title: "Sensor", rows: sensorRows
+            id: "ottai-sensor", title: Texts_BluetoothPeripheralsView.sensor, rows: sensorRows
         )
         var accountRows: [BluetoothPeripheralDetailRow] = [
-                row(id: "ottai-region", title: "Region",
+                row(id: "ottai-region", title: Texts_BluetoothPeripheralsView.region,
                     detail: OttaiRegion.from(apiBase: OttaiRegistry.loadApiBase()).rawValue,
                     showsDisclosure: true, isEnabled: changingAccountAllowed,
                     action: { [weak self] in self?.requestOttaiRegion() }),
-                row(id: "ottai-account", title: "Account", detail: accountDetail,
+                row(id: "ottai-account", title: Texts_BluetoothPeripheralsView.account, detail: accountDetail,
                     showsDisclosure: true, isEnabled: changingAccountAllowed,
                     action: { [weak self] in self?.requestOttaiAccount() }),
-                row(id: "ottai-account-sensors", title: "Choose sensor from account",
+                row(id: "ottai-account-sensors", title: Texts_BluetoothPeripheralsView.chooseSensorFromAccount,
                     detail: signedIn ? "Select an existing sensor" : "Sign in first",
                     showsDisclosure: true, isEnabled: signedIn && changingAccountAllowed,
                     action: { [weak self] in self?.requestOttaiAccountSensor(for: ottai) })
         ]
         if OttaiRegistry.loadApiBase() == OttaiConstants.apiBaseGlobal {
             accountRows.append(row(
-                id: "ottai-unlink-previous-global", title: "Unlink previous cloud sensor",
+                id: "ottai-unlink-previous-global", title: Texts_BluetoothPeripheralsView.unlinkPreviousCloudSensor,
                 detail: "Review the sensor currently linked to Global. Unlink only after it is no longer in use.",
                 detailLineLimit: 3, showsDisclosure: true, isEnabled: signedIn && changingAccountAllowed,
                 action: { [weak self] in self?.requestOttaiReleaseCurrentBinding(for: ottai) }
             ))
         }
         let accountSection = BluetoothPeripheralDetailSection(
-            id: "ottai-account-section", title: "Cloud account", rows: accountRows
+            id: "ottai-account-section", title: Texts_BluetoothPeripheralsView.cloudAccount, rows: accountRows
         )
 
         var uploadRows: [BluetoothPeripheralDetailRow] = [
             toggleRow(
                 id: "ottai-cloud-upload",
-                title: "Upload readings to Syai cloud",
+                title: Texts_BluetoothPeripheralsView.uploadReadingsToSyaiCloud,
                 isOn: uploadEnabled,
                 setValue: { [weak self] isOn in
                     OttaiRegistry.saveCloudUploadEnabled(isOn)
@@ -3356,7 +3356,7 @@ private extension BluetoothPeripheralDetailState {
             ),
             row(
                 id: "ottai-cloud-upload-status",
-                title: "Last upload",
+                title: Texts_BluetoothPeripheralsView.lastUpload,
                 detail: OttaiCloudUploader.unavailableReason()
                     ?? (uploadStatus.isEmpty ? "Waiting for the next reading" : uploadStatus),
                 showsDisclosure: true,
@@ -3373,7 +3373,7 @@ private extension BluetoothPeripheralDetailState {
             accountSection,
             BluetoothPeripheralDetailSection(
                 id: "ottai-cloud-upload-section",
-                title: "Syai cloud",
+                title: Texts_BluetoothPeripheralsView.syaiCloud,
                 rows: uploadRows
             )
         ]
@@ -3468,7 +3468,7 @@ private extension BluetoothPeripheralDetailState {
             let text = status == 3 ? "active" : (status >= 4 ? "ended" : "not activated yet")
             lines.append("Sensor state: \(text) (command \(status))")
         }
-        showInfo(title: "Sensor", message: lines.joined(separator: "\n"))
+        showInfo(title: Texts_BluetoothPeripheralsView.sensor, message: lines.joined(separator: "\n"))
     }
 
     // MARK: Ottai row actions
@@ -3480,7 +3480,7 @@ private extension BluetoothPeripheralDetailState {
         let context = ottaiAccountContext
 
         presentSelectionListView(BluetoothPeripheralSelectionList(
-            title: "Region",
+            title: Texts_BluetoothPeripheralsView.region,
             data: regions.map(\.rawValue),
             selectedRow: regions.firstIndex(of: current),
             actionHandler: { [weak self] index in
@@ -3498,9 +3498,9 @@ private extension BluetoothPeripheralDetailState {
         guard !ottaiIsSignedIn else {
             let context = ottaiAccountContext
             pendingAlert = BluetoothPeripheralDetailAlert(
-                title: "Sign out",
+                title: Texts_BluetoothPeripheralsView.signOut,
                 message: "Sign out of the Ottai/Syai cloud?",
-                primaryButtonTitle: "Sign out",
+                primaryButtonTitle: Texts_BluetoothPeripheralsView.signOut,
                 primaryAction: { [weak self] in
                     guard let self, self.ottaiAccountContext == context else { return }
                     self.ottaiCloudQueue.async {
@@ -3527,7 +3527,7 @@ private extension BluetoothPeripheralDetailState {
         guard let webBase = region.webBase else { return }
 
         presentTextEntryView(BluetoothPeripheralTextEntry(
-            title: "Sign in to \(region.rawValue)",
+            title: String(format: Texts_BluetoothPeripheralsView.signInToRegion, region.rawValue),
             message: "Enter your account email.",
             keyboardType: .emailAddress,
             textInputAutocapitalization: .never,
@@ -3550,7 +3550,7 @@ private extension BluetoothPeripheralDetailState {
 
     func requestOttaiPassword(email: String, webBase: String) {
         presentTextEntryView(BluetoothPeripheralTextEntry(
-            title: "Sign in",
+            title: Texts_BluetoothPeripheralsView.signIn,
             message: "Enter the password for \(email).",
             keyboardType: .default,
             textInputAutocapitalization: .never,
@@ -3600,7 +3600,7 @@ private extension BluetoothPeripheralDetailState {
 
                 guard let requestId = requestId else {
                     self.showInfo(
-                        title: "Could not send code",
+                        title: Texts_BluetoothPeripheralsView.couldNotSendCode,
                         message: result.errorText.isEmpty ? "The server did not accept the number." : result.errorText
                     )
                     return
@@ -3613,7 +3613,7 @@ private extension BluetoothPeripheralDetailState {
 
     func requestOttaiSmsCode(phone: String, requestId: String) {
         presentTextEntryView(BluetoothPeripheralTextEntry(
-            title: "Enter SMS code",
+            title: Texts_BluetoothPeripheralsView.enterSMSCode,
             message: "Enter the verification code sent to \(phone).",
             keyboardType: .numberPad,
             textInputAutocapitalization: .never,
@@ -3666,8 +3666,7 @@ private extension BluetoothPeripheralDetailState {
               !ottai.isDeleted, (bluetoothPeripheral as? Ottai) === ottai else { return }
         let newID = ottaiCloudId(for: ottai)
         guard OttaiConstants.looksLikeMac(newID) else {
-            showInfo(title: "New sensor ID required",
-                     message: "Enter the new sensor's ID before releasing any previous account binding.")
+            showInfo(title: Texts_BluetoothPeripheralsView.newSensorIdRequired, message: Texts_BluetoothPeripheralsView.newSensorIdRequiredMsg)
             return
         }
         let context = ottaiAccountContext
@@ -3686,16 +3685,14 @@ private extension BluetoothPeripheralDetailState {
                     self.showInfo(title: "Could not check cloud binding",
                                   message: result.errorText.isEmpty ? "The server did not verify the currently linked sensor. Nothing was unlinked." : result.errorText)
                 case .unbound:
-                    self.showInfo(title: "No sensor linked",
-                                  message: "Ottai Global reports no current sensor bound to this account. Try Check new Global sensor again.")
+                    self.showInfo(title: Texts_BluetoothPeripheralsView.noSensorLinked, message: Texts_BluetoothPeripheralsView.noSensorLinkedMsg)
                 case .bound(let previousID):
                     guard previousID != newID else {
-                        self.showInfo(title: "This sensor is already linked",
-                                      message: "The account currently links sensor \(newID). It will not be unlinked as a previous sensor. Do not restart an active sensor.")
+                        self.showInfo(title: Texts_BluetoothPeripheralsView.thisSensorAlreadyLinked, message: String(format: Texts_BluetoothPeripheralsView.thisSensorIsAlreadyLinkedMsg, newID))
                         return
                     }
                     self.pendingAlert = BluetoothPeripheralDetailAlert(
-                        title: "Unlink previous sensor?",
+                        title: Texts_BluetoothPeripheralsView.unlinkPreviousSensorQ,
                         message: "Ottai Global currently links \(previousID). New sensor: \(newID).\n\nUnlink ONLY if \(previousID) is no longer in use. The server may permanently mark it ended, prevent future pairing, and stop its cloud sharing. This action is not reversible here. xDrip will not send a Bluetooth stop command, delete saved keys, or activate \(newID).",
                         primaryButtonTitle: "Unlink \(previousID)",
                         primaryAction: { [weak self, weak ottai] in
@@ -3729,22 +3726,18 @@ private extension BluetoothPeripheralDetailState {
                       self.ottaiAccountContext == context, self.ottaiCloudId(for: ottai) == newID else { return }
                 switch result.value {
                 case .released, .alreadyUnbound:
-                    self.showInfo(title: "Previous sensor unlinked",
-                                  message: "The cloud no longer links \(previousID). New sensor \(newID) has NOT been activated. Select Check new Global sensor to continue.")
+                    self.showInfo(title: Texts_BluetoothPeripheralsView.previousSensorUnlinked, message: String(format: Texts_BluetoothPeripheralsView.previousSensorUnlinkedMsg, previousID, newID))
                 case .currentSensor:
-                    self.showInfo(title: "Cannot unlink current sensor",
-                                  message: "The old and new sensor IDs match. Nothing was unlinked.")
+                    self.showInfo(title: Texts_BluetoothPeripheralsView.cannotUnlinkCurrentSensor, message: Texts_BluetoothPeripheralsView.cannotUnlinkCurrentSensorMsg)
                 case .bindingChanged(let current):
-                    self.showInfo(title: "Cloud binding changed",
-                                  message: "The account now links \(current). No further unlink was attempted. Review the account before continuing.")
+                    self.showInfo(title: Texts_BluetoothPeripheralsView.cloudBindingChanged, message: String(format: Texts_BluetoothPeripheralsView.cloudBindingChangedMsg, current))
                 case .stillBound:
                     self.showInfo(title: "Sensor still linked",
                                   message: result.errorText.isEmpty
                                       ? "Ottai Global still reports \(previousID) as linked. No other unlink reason was tried and no additional request was sent."
                                       : result.errorText + "\n\nNo other unlink reason was tried. The cloud binding remains in place.")
                 case .unverified:
-                    self.showInfo(title: "Unlink not verified",
-                                  message: "The result is uncertain because the server could not confirm the current binding. Do not repeat the action until checking the account.")
+                    self.showInfo(title: Texts_BluetoothPeripheralsView.unlinkNotVerified, message: Texts_BluetoothPeripheralsView.unlinkNotVerifiedMsg)
                 case .failed:
                     self.showInfo(title: "Unlink failed",
                                   message: result.errorText.isEmpty ? "The current account binding could not be verified. No unlink request was sent." : result.errorText)
@@ -3764,7 +3757,7 @@ private extension BluetoothPeripheralDetailState {
                 guard let self else { return }
                 self.setOttaiBusy(nil)
                 guard self.ottaiIsSignedIn, context == self.ottaiAccountContext else {
-                    self.showInfo(title: "Account changed", message: "Load the sensor list again for the current account and region.")
+                    self.showInfo(title: Texts_BluetoothPeripheralsView.accountChanged, message: Texts_BluetoothPeripheralsView.accountChangedMsg)
                     return
                 }
                 switch result {
@@ -3774,9 +3767,9 @@ private extension BluetoothPeripheralDetailState {
                         OttaiRegistry.clearAccountSession()
                         self.refresh()
                         self.pendingAlert = BluetoothPeripheralDetailAlert(
-                            title: "Sign in again",
+                            title: Texts_BluetoothPeripheralsView.signInAgain,
                             message: "The server no longer accepts this account session. Sign in again for the selected region. Your sensor and its Bluetooth keys are unchanged.",
-                            primaryButtonTitle: "Sign in again",
+                            primaryButtonTitle: Texts_BluetoothPeripheralsView.signInAgain,
                             primaryAction: { [weak self] in
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self?.requestOttaiAccount() }
                             },
@@ -3792,7 +3785,7 @@ private extension BluetoothPeripheralDetailState {
                     }
                     let selected = snapshot.sensors.firstIndex { $0.mac == OttaiAccountSensors.canonicalMAC(self.ottaiCloudId(for: ottai)) }
                     self.presentSelectionListView(BluetoothPeripheralSelectionList(
-                        title: "Choose sensor from account", explanation: snapshot.note,
+                        title: Texts_BluetoothPeripheralsView.chooseSensorFromAccount, explanation: snapshot.note,
                         data: snapshot.sensors.map(\.title), selectedRow: selected ?? -1
                     ) { [weak self] index in
                         guard let self, snapshot.sensors.indices.contains(index), self.ottaiIsSignedIn else { return }
@@ -3814,9 +3807,9 @@ private extension BluetoothPeripheralDetailState {
                     connectionEnabled: ottai.blePeripheral.shouldconnect) else { return }
             if OttaiConstants.looksLikeMac(oldID) {
                 pendingAlert = BluetoothPeripheralDetailAlert(
-                    title: "Change sensor?",
+                    title: Texts_BluetoothPeripheralsView.changeSensorQ,
                     message: "Switch from \(oldID) to \(newID)? The current sensor will keep running. Its cloud binding and saved activation state will stay in place.",
-                    primaryButtonTitle: "Change sensor",
+                    primaryButtonTitle: Texts_BluetoothPeripheralsView.changeSensor,
                     primaryAction: { [weak self, weak ottai] in
                         guard let self, let ottai else { return }
                         self.changeOttaiSensor(from: oldID, to: newID, for: ottai, context: context)
@@ -3836,7 +3829,7 @@ private extension BluetoothPeripheralDetailState {
         let oldID = ottaiCloudId(for: ottai)
         let context = ottaiAccountContext
         presentTextEntryView(BluetoothPeripheralTextEntry(
-            title: oldID.isEmpty ? "Add sensor" : "Change sensor",
+            title: oldID.isEmpty ? "Add sensor" : Texts_BluetoothPeripheralsView.changeSensor,
             message: "Enter the 12-character sensor ID from the box. You can also paste its QR code text.",
             keyboardType: .asciiCapable,
             textInputAutocapitalization: .never,
@@ -3850,7 +3843,7 @@ private extension BluetoothPeripheralDetailState {
                       self.ottaiCloudId(for: ottai) == oldID else { return }
                 let newID = OttaiConstants.extractMacFromQr(entered) ?? OttaiConstants.canonicalSensorId(entered)
                 guard OttaiConstants.looksLikeMac(newID) else {
-                    self.showInfo(title: "Invalid sensor ID", message: "Enter the 12-character ID from the sensor box.")
+                    self.showInfo(title: Texts_BluetoothPeripheralsView.invalidSensorId, message: Texts_BluetoothPeripheralsView.invalidSensorIdMsg)
                     return
                 }
                 self.saveOttaiSensorID(newID, for: ottai, context: context)
@@ -3882,21 +3875,21 @@ private extension BluetoothPeripheralDetailState {
     func requestOttaiFetchMaterials(for ottai: Ottai) {
         guard ottaiBusyMessage == nil else { return }
         if ottaiTransmitter(for: ottai)?.isPreparingOrActivating == true {
-            showInfo(title: "Sensor setup is in progress", message: "Wait for the current preparation or lifetime check to finish before fetching new materials."); return
+            showInfo(title: Texts_BluetoothPeripheralsView.sensorSetupInProgress, message: Texts_BluetoothPeripheralsView.sensorSetupIsInProgressMsg); return
         }
         let sensorId = ottaiCloudId(for: ottai)
 
         guard !sensorId.isEmpty else {
-            showInfo(title: "Cloud ID needed", message: "Enter the sensor's Cloud ID (MAC) first.")
+            showInfo(title: Texts_BluetoothPeripheralsView.cloudIdNeeded, message: Texts_BluetoothPeripheralsView.cloudIdNeededMsg)
             return
         }
 
         guard ottaiIsSignedIn else {
-            showInfo(title: "Not signed in", message: "Sign in to your Ottai/Syai account first, then fetch the sensor.")
+            showInfo(title: Texts_BluetoothPeripheralsView.notSignedIn, message: Texts_BluetoothPeripheralsView.notSignedInMsg)
             return
         }
         guard OttaiRegistry.loadApiBase() != OttaiConstants.apiBaseGlobal || OttaiRegistry.loadSessionProfile() == .globalPhone else {
-            showInfo(title: "Global sign-in required", message: "Sign in again using Account in xDrip before starting a new Global sensor. Your running sensor's Bluetooth keys are kept.")
+            showInfo(title: Texts_BluetoothPeripheralsView.globalSignInRequired, message: Texts_BluetoothPeripheralsView.globalSignInRequiredMsg)
             return
         }
 
@@ -3905,7 +3898,7 @@ private extension BluetoothPeripheralDetailState {
 
     /// Fetches and saves the sensor's cloud keys. The Syai cloud allows only one bound
     /// sensor per account: if another one is still bound, this offers to release it and
-    /// try again, instead of just showing "Fetch failed".
+    /// try again, instead of just showing Texts_BluetoothPeripheralsView.fetchFailed.
     private func fetchOttaiMaterials(sensorId: String, for ottai: Ottai, busyMessage: String = "Fetching sensor…") {
         setOttaiBusy(busyMessage)
         let context = ottaiAccountContext
@@ -3930,7 +3923,7 @@ private extension BluetoothPeripheralDetailState {
                     self.offerToUnbindPreviousSensor(newCloudId: sensorId, for: ottai)
                 } else {
                     self.showInfo(
-                        title: "Fetch failed",
+                        title: Texts_BluetoothPeripheralsView.fetchFailed,
                         message: failureText.isEmpty ? "No materials for this Cloud ID on this account." : failureText
                     )
                 }
@@ -3957,17 +3950,14 @@ private extension BluetoothPeripheralDetailState {
                       OttaiConstants.canonicalSensorId(ottai.ottaiSensorId) == newCloudId else { return }
 
                 guard let bound = bound, !bound.mac.isEmpty else {
-                    self.showInfo(
-                        title: "Sensor already bound",
-                        message: "This account has another sensor linked, but its identity could not be verified. No sensor was released. Try loading the account again."
-                    )
+                    self.showInfo(title: Texts_BluetoothPeripheralsView.sensorAlreadyBound, message: Texts_BluetoothPeripheralsView.sensorAlreadyBoundMsg)
                     return
                 }
 
                 guard !ottai.isDeleted, self.ottaiCloudId(for: ottai) == newCloudId else { return }
                 let boundId = OttaiConstants.canonicalSensorId(bound.mac)
                 guard boundId != newCloudId else {
-                    self.showInfo(title: "Sensor setup incomplete", message: "This sensor is already linked to the account. Its binding has been kept. Try setup again after checking the account in the official app.")
+                    self.showInfo(title: Texts_BluetoothPeripheralsView.sensorSetupIncomplete, message: Texts_BluetoothPeripheralsView.sensorSetupIncompleteMsg)
                     return
                 }
                 self.pendingAlert = BluetoothPeripheralDetailAlert(
@@ -4012,7 +4002,7 @@ private extension BluetoothPeripheralDetailState {
                 } else {
                     self.setOttaiBusy(nil)
                     self.showInfo(
-                        title: "Unbind failed",
+                        title: Texts_BluetoothPeripheralsView.unbindFailed,
                         message: result.errorText.isEmpty ? "Could not unbind \(oldMac). Try again, or unbind it in the Syai app." : result.errorText
                     )
                     self.refresh()
@@ -4063,13 +4053,13 @@ private extension BluetoothPeripheralDetailState {
               (bluetoothPeripheral as? Ottai) === ottai,
               canPrepareNewOttaiGlobalSensor(for: ottai) else { return }
         guard OttaiRegistry.loadSessionProfile() == .globalPhone else {
-            showInfo(title: "Global sign-in required", message: "Sign in again using Account in xDrip before preparing a new Global sensor. Your running sensor's Bluetooth keys are kept.")
+            showInfo(title: Texts_BluetoothPeripheralsView.globalSignInRequired, message: Texts_BluetoothPeripheralsView.globalSignInRequiredMsg2)
             return
         }
         let context = ottaiAccountContext
         let sensorID = ottaiCloudId(for: ottai)
         pendingAlert = BluetoothPeripheralDetailAlert(
-            title: "Prepare new sensor?",
+            title: Texts_BluetoothPeripheralsView.prepareNewSensorQ,
             message: "Check new sensor \(sensorID) with your Global account? Use this for a new unused sensor. This check does not activate it or release another sensor. You will connect to the sensor and confirm activation separately.",
             primaryButtonTitle: "Prepare sensor",
             primaryAction: { [weak self, weak ottai] in
@@ -4087,7 +4077,7 @@ private extension BluetoothPeripheralDetailState {
     private func checkOttaiActivationBootstrap(for ottai: Ottai, sensorID: String,
                                                continueToActivation: Bool = true) {
         guard [OttaiConstants.apiBase, OttaiConstants.apiBaseGlobal].contains(OttaiRegistry.loadApiBase()) else {
-            showInfo(title: "Bluetooth materials required", message: "Fetch this sensor's Bluetooth materials before activation. A server-owned session cannot verify a requested lifetime in this build."); return
+            showInfo(title: Texts_BluetoothPeripheralsView.bluetoothMaterialsRequired, message: Texts_BluetoothPeripheralsView.bluetoothMaterialsRequiredMsg); return
         }
         let context = ottaiAccountContext
         setOttaiBusy("Checking the new sensor…")
@@ -4104,7 +4094,7 @@ private extension BluetoothPeripheralDetailState {
                     if result.failure?.code.caseInsensitiveCompare(OttaiCloudClient.bizAlreadyBinding) == .orderedSame
                         && context.apiBase == OttaiConstants.apiBaseGlobal {
                         self.pendingAlert = BluetoothPeripheralDetailAlert(
-                            title: "Another cloud sensor is linked",
+                            title: Texts_BluetoothPeripheralsView.anotherCloudSensorIsLinked,
                             message: "Ottai Global reports another sensor still linked to this account (AppUser_AlreadyBinding). Review its ID before releasing it. No new sensor activation or unbinding has occurred.",
                             primaryButtonTitle: "Review linked sensor",
                             primaryAction: { [weak self, weak ottai] in
@@ -4123,7 +4113,7 @@ private extension BluetoothPeripheralDetailState {
                 if continueToActivation {
                     self.requestOttaiActivation(for: ottai)
                 } else {
-                    self.showInfo(title: "New sensor checked", message: "Connect to this physical sensor, then select Start sensor. Activation has not been sent.")
+                    self.showInfo(title: Texts_BluetoothPeripheralsView.newSensorChecked, message: Texts_BluetoothPeripheralsView.newSensorCheckedMsg)
                     self.refresh()
                 }
             }
@@ -4133,7 +4123,7 @@ private extension BluetoothPeripheralDetailState {
     func requestOttaiLifetimeExtension(for ottai: Ottai) {
         guard let transmitter = ottaiTransmitter(for: ottai), transmitter.sensorCommandStatus == 3,
               ottai.blePeripheral.shouldconnect else {
-            showInfo(title: "Connect to the active sensor", message: "The sensor must freshly report an active state before changing its lifetime."); return
+            showInfo(title: Texts_BluetoothPeripheralsView.connectToActiveSensor, message: Texts_BluetoothPeripheralsView.connectToTheActiveSensorMsg); return
         }
         let sensorID = ottaiCloudId(for: ottai)
         let account = ottaiAccountContext
@@ -4164,33 +4154,27 @@ private extension BluetoothPeripheralDetailState {
         // connection. A warning with a countdown was still tapped through, so there is no
         // "force" any more, only this explanation.
         if status == 3 {
-            showInfo(
-                title: "Sensor is already active",
-                message: "This sensor is running and gives readings. It cannot be activated a second time: a repeated activation has ended working sensors, so the app does not send it. Nothing needs to be done."
-            )
+            showInfo(title: Texts_BluetoothPeripheralsView.sensorIsActive, message: Texts_BluetoothPeripheralsView.sensorIsAlreadyActiveMsg)
             return
         }
         // An ended sensor cannot be started again: the sensor refused every try in the logs
         // we have. Showing the button would only invite more useless tries.
         if status >= 4 {
-            showInfo(
-                title: "Sensor has ended",
-                message: "This sensor reports that it has ended. An ended sensor cannot be started again. Put on a new sensor and enter its Cloud ID."
-            )
+            showInfo(title: Texts_BluetoothPeripheralsView.sensorHasEnded, message: Texts_BluetoothPeripheralsView.sensorHasEndedMsg)
             return
         }
 
         let sensorID = ottaiCloudId(for: ottai)
         guard OttaiConstants.looksLikeMac(sensorID) else {
-            showInfo(title: "Cloud ID needed", message: "Enter the new sensor's ID from its box first. An unused sensor may not appear in the account list yet.")
+            showInfo(title: Texts_BluetoothPeripheralsView.cloudIdNeeded, message: Texts_BluetoothPeripheralsView.cloudIdNeededMsg2)
             return
         }
         guard ottaiIsSignedIn else {
-            showInfo(title: "Sign in required", message: "Sign in to this region in xDrip. Keep the official Ottai app closed; another sign-in may invalidate this session.")
+            showInfo(title: Texts_BluetoothPeripheralsView.signInRequired, message: Texts_BluetoothPeripheralsView.signInRequiredMsg)
             return
         }
         guard OttaiRegistry.loadApiBase() != OttaiConstants.apiBaseGlobal || OttaiRegistry.loadSessionProfile() == .globalPhone else {
-            showInfo(title: "Global sign-in required", message: "Sign in again using Account in xDrip before starting a new Global sensor. Your Bluetooth keys are kept.")
+            showInfo(title: Texts_BluetoothPeripheralsView.globalSignInRequired, message: Texts_BluetoothPeripheralsView.globalSignInRequiredMsg3)
             return
         }
         guard OttaiRegistry.loadMaterials(sensorId: sensorID).authKeys != nil
@@ -4200,7 +4184,7 @@ private extension BluetoothPeripheralDetailState {
         }
         guard ottai.blePeripheral.shouldconnect, UUID(uuidString: ottai.blePeripheral.address) != nil,
               let transmitter = ottaiTransmitter(for: ottai) else {
-            showInfo(title: "Connect first", message: "Select this physical sensor and connect before starting it.")
+            showInfo(title: Texts_BluetoothPeripheralsView.connectFirst, message: Texts_BluetoothPeripheralsView.connectFirstMsg)
             return
         }
         guard ottaiSetupStep(for: ottai) == .activate else { return }
@@ -4212,7 +4196,7 @@ private extension BluetoothPeripheralDetailState {
             ? "The Syai server defines this sensor's lifetime. This compatibility flow does not request 30 days or verify that duration by read-back."
             : "The app requests up to 30 days total and requires a matching lifetime read-back before activation. A rejected request may use a shorter supported duration."
         pendingAlert = BluetoothPeripheralDetailAlert(
-            title: "Activate sensor",
+            title: Texts_BluetoothPeripheralsView.activateSensor,
             message: "Start sensor \(sensorID)?\nBluetooth: \(ottai.blePeripheral.name)\n\(ottai.blePeripheral.address)\n\nCheck this is the new sensor and put it on before continuing. Activation starts its lifetime and cannot be undone. \(lifetimeDetail) Warmup is at least \(Int((max(OttaiConstants.warmupSuppressMs, OttaiRegistry.loadMaterials(sensorId: sensorID).preheatPeriodMs) + 59_999) / 60_000)) minutes.",
             primaryButtonTitle: "Activate",
             primaryAction: { [weak self] in
@@ -4234,7 +4218,7 @@ private extension BluetoothPeripheralDetailState {
         let message = OttaiCloudUploader.unavailableReason()
             ?? (status.isEmpty ? "Nothing uploaded yet. Readings are sent a few seconds after the sensor delivers them." : status)
 
-        showInfo(title: "Upload to Syai cloud", message: message)
+        showInfo(title: Texts_BluetoothPeripheralsView.uploadToSyaiCloud, message: message)
     }
 
     /// The transmitter reads the cloud id and the keys only when it is created. A running one never
@@ -4987,7 +4971,7 @@ extension BluetoothPeripheralDetailState: CGMAidexTransmitterDelegate {
         guard devices.count > 0 else {
             trace("AidexUI: no Aidex sensors found, showing alert", log: log, category: ConstantsLog.categoryBluetoothPeripheralViewController, type: .info)
             pendingAlert = BluetoothPeripheralDetailAlert(
-                title: "No Sensors Found",
+                title: Texts_BluetoothPeripheralsView.noSensorsFound,
                 message: "No Aidex sensors were found nearby. Make sure the sensor is active and within range."
             )
             refresh()
@@ -5006,9 +4990,9 @@ private extension BluetoothPeripheralDetailState {
         let device = bluetoothPeripheral as? SibionicsCN
         let transmitter = device.flatMap { bluetoothPeripheralManager?.getBluetoothTransmitter(for: $0, createANewOneIfNecesssary: false) as? CGMSibionicsTransmitter }
         var rows = [
-            row(id: "gs1-code", title: "Box code (8 characters)", detail: device?.sensorCode ?? gs1Code, isEnabled: device == nil && !isScanning, action: { [weak self] in self?.editGS1Value(isCode: true) }),
-            row(id: "gs1-mac", title: "Sensor MAC", detail: device?.declaredMAC ?? gs1MAC, isEnabled: device == nil && !isScanning, action: { [weak self] in self?.editGS1Value(isCode: false) }),
-            row(id: "gs1-selected", title: "Selected Bluetooth device", detail: device?.blePeripheral.name ?? gs1Selected?.name ?? "Not selected"),
+            row(id: "gs1-code", title: Texts_BluetoothPeripheralsView.boxCode8, detail: device?.sensorCode ?? gs1Code, isEnabled: device == nil && !isScanning, action: { [weak self] in self?.editGS1Value(isCode: true) }),
+            row(id: "gs1-mac", title: Texts_BluetoothPeripheralsView.sensorMAC, detail: device?.declaredMAC ?? gs1MAC, isEnabled: device == nil && !isScanning, action: { [weak self] in self?.editGS1Value(isCode: false) }),
+            row(id: "gs1-selected", title: Texts_BluetoothPeripheralsView.selectedBluetoothDevice, detail: device?.blePeripheral.name ?? gs1Selected?.name ?? "Not selected"),
             row(id: "gs1-status", title: "Status", detail: transmitter?.statusText ?? (device == nil ? gs1SetupStatus : "Saved; tap Connect when ready"), detailLineLimit: 5)
         ]
         if device != nil {
@@ -5018,7 +5002,7 @@ private extension BluetoothPeripheralDetailState {
         }
         if let device, let identity = gs1CheckpointIdentity(for: device) {
             let enabled = GS1ExtendedReadingConsent.isEnabled(identity)
-            rows.append(row(id: "gs1-extended", title: "Extend sensor session (testing)",
+            rows.append(row(id: "gs1-extended", title: Texts_BluetoothPeripheralsView.extendSensorSessionTesting,
                 detail: enabled ? "On — main graph, alerts and Trio" : "Off", action: { [weak self, weak device] in
                     guard let self, let device else { return }
                     self.requestGS1ExtendedReading(for: device)
@@ -5026,9 +5010,9 @@ private extension BluetoothPeripheralDetailState {
 
         }
         if device == nil, gs1Selected != nil {
-            rows.append(row(id: "gs1-save", title: "Use selected device", detail: "Save the code, MAC and selected iPhone Bluetooth identity", isEnabled: !isScanning, action: { [weak self] in self?.saveGS1Selection() }))
+            rows.append(row(id: "gs1-save", title: Texts_BluetoothPeripheralsView.useSelectedDevice, detail: "Save the code, MAC and selected iPhone Bluetooth identity", isEnabled: !isScanning, action: { [weak self] in self?.saveGS1Selection() }))
         }
-        return [BluetoothPeripheralDetailSection(id: "gs1-cn", title: "Factory 14-day GS1 CN", footer: "Experimental: verify readings and reception with the screen locked before using this test collector. Select the Chinese 14-day model explicitly. Names identify candidates only. iOS normally hides the MAC; enter the actual sensor MAC or use a strict MAC returned by Device Information. Scanning and saving do not start the sensor. Final readings are available after 60 minutes and complete history; V120 revisions stop with an error.", rows: rows)]
+        return [BluetoothPeripheralDetailSection(id: "gs1-cn", title: Texts_BluetoothPeripheralsView.factory14dayGS1CN, footer: "Experimental: verify readings and reception with the screen locked before using this test collector. Select the Chinese 14-day model explicitly. Names identify candidates only. iOS normally hides the MAC; enter the actual sensor MAC or use a strict MAC returned by Device Information. Scanning and saving do not start the sensor. Final readings are available after 60 minutes and complete history; V120 revisions stop with an error.", rows: rows)]
     }
 
     func gs1CheckpointIdentity(for device: SibionicsCN) -> String? {
@@ -5047,14 +5031,14 @@ private extension BluetoothPeripheralDetailState {
             self.refresh()
         }
         if GS1ExtendedReadingConsent.isEnabled(identity) { apply(false); return }
-        pendingAlert = BluetoothPeripheralDetailAlert(title: "Enable sensor extension?",
+        pendingAlert = BluetoothPeripheralDetailAlert(title: Texts_BluetoothPeripheralsView.enableSensorExtensionQ,
             message: "Extension is in testing. Fresh calculated readings after 14 days will be used in the main graph, alerts and Trio. The original start and history are preserved. Turning this off stops new extended readings; saved history stays.",
             primaryButtonTitle: "Enable extension", primaryAction: { apply(true) }, secondaryButtonTitle: Texts_Common.Cancel)
     }
 
     func editGS1Value(isCode: Bool) {
         guard bluetoothPeripheral == nil else { return }
-        presentTextEntryView(BluetoothPeripheralTextEntry(title: isCode ? "Box code" : "Sensor MAC",
+        presentTextEntryView(BluetoothPeripheralTextEntry(title: isCode ? "Box code" : Texts_BluetoothPeripheralsView.sensorMAC,
             message: isCode ? "Enter the 8-character factory code from the Chinese GS1 box." : "Enter the actual 6-byte sensor MAC (AA:BB:CC:DD:EE:FF). An iPhone Bluetooth UUID is not a MAC.",
             keyboardType: .asciiCapable, textInputAutocapitalization: .characters,
             text: isCode ? gs1Code : gs1MAC, placeholder: nil, actionTitle: Texts_Common.save, cancelTitle: Texts_Common.Cancel,
@@ -5086,7 +5070,7 @@ private extension BluetoothPeripheralDetailState {
                 return
             }
             self.gs1ChoosingDevice = true
-            self.presentSelectionListView(BluetoothPeripheralSelectionList(title: "Choose GS1 Bluetooth device", explanation: "Tap your sensor, then OK. Matching names are candidates, not proof of the MAC or regional model.", data: devices.map { "\($0.name) · \($0.rssi) dBm · \($0.id.uuidString.suffix(8))" }, selectedRow: -1) { [weak self] index in
+            self.presentSelectionListView(BluetoothPeripheralSelectionList(title: Texts_BluetoothPeripheralsView.chooseGS1BluetoothDevice, explanation: "Tap your sensor, then OK. Matching names are candidates, not proof of the MAC or regional model.", data: devices.map { "\($0.name) · \($0.rssi) dBm · \($0.id.uuidString.suffix(8))" }, selectedRow: -1) { [weak self] index in
                 guard let self, devices.indices.contains(index), self.gs1Code == code else { return }
                 self.gs1ChoosingDevice = false
                 let candidate = devices[index]
@@ -5128,7 +5112,7 @@ extension BluetoothPeripheralDetailState {
     func requestOttaiExportMaterials(for ottai: Ottai) {
         let sensorId = ottaiCloudId(for: ottai)
         guard !sensorId.isEmpty else {
-            showInfo(title: "Nothing to export", message: "Enter the sensor's ID first, then export its materials.")
+            showInfo(title: Texts_BluetoothPeripheralsView.nothingToExport, message: Texts_BluetoothPeripheralsView.nothingToExportMsg)
             return
         }
         let record = OttaiRegistry.findRecord(sensorId)
@@ -5138,15 +5122,14 @@ extension BluetoothPeripheralDetailState {
                 displayName: record?.displayName ?? ""
             ),
             let data = json.data(using: .utf8) else {
-            showInfo(title: "Nothing to export",
-                     message: "This sensor has no stored Bluetooth keys yet. Fetch its materials first.")
+            showInfo(title: Texts_BluetoothPeripheralsView.nothingToExport, message: Texts_BluetoothPeripheralsView.nothingToExportMsg2)
             return
         }
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("ottai-\(sensorId).json")
         do {
             try data.write(to: url)
         } catch {
-            showInfo(title: "Export failed", message: "The file could not be written: \(error.localizedDescription)")
+            showInfo(title: Texts_BluetoothPeripheralsView.exportFailed, message: String(format: Texts_BluetoothPeripheralsView.exportFailedMsg, error.localizedDescription))
             return
         }
         ottaiShareItem = OttaiMaterialsShareItem(url: url)
@@ -5174,20 +5157,18 @@ extension BluetoothPeripheralDetailState {
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             json = try String(contentsOf: url, encoding: .utf8)
         } catch {
-            showInfo(title: "Import failed", message: "The file could not be read: \(error.localizedDescription)")
+            showInfo(title: Texts_BluetoothPeripheralsView.importFailed, message: String(format: Texts_BluetoothPeripheralsView.importFailedMsg, error.localizedDescription))
             return
         }
         guard let importedId = OttaiRegistry.importJson(json) else {
-            showInfo(title: "Import failed",
-                     message: "The file is not a valid Ottai materials document. Export one from the device that has the sensor's keys.")
+            showInfo(title: Texts_BluetoothPeripheralsView.importFailed, message: Texts_BluetoothPeripheralsView.importFailedMsg2)
             return
         }
         if let receiver = (bluetoothPeripheral as? Ottai), (receiver.ottaiSensorId ?? "").isEmpty {
             receiver.ottaiSensorId = importedId
             coreDataManager.saveChanges()
         }
-        showInfo(title: "Materials imported",
-                 message: "Sensor \(importedId) now has local keys on this phone. Continue with the connect step; no server or login is needed.")
+        showInfo(title: Texts_BluetoothPeripheralsView.materialsImported, message: String(format: Texts_BluetoothPeripheralsView.materialsImportedMsg, importedId))
         refresh()
     }
 }

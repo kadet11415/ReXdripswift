@@ -568,3 +568,4 @@
 "settingsviews_loopShareSmoothedLatestReadingDifferenceMessage" = "Your AID app will receive the latest glucose reading without any smoothing applied. This may cause different readings to be shown in both apps.";
 "settingsviews_loopShareSmoothedLatestReadingEnabledMessage" = "Your AID app is receiving the smoothed glucose value displayed in %@. It will use this value for insulin dosing decisions.\n\nThe smoothed value may cause fast rises or drops to lag slightly, but will protect against sudden noise and jumps.";
 "settingsviews_loopShareSmoothedLatestReadingWarning" = "If smoothing changes the latest glucose reading, your AID app will receive this adjusted value and will use it for insulin dosing decisions.";
+"settingsviews_tokenNotValid" = "Token is not valid";
