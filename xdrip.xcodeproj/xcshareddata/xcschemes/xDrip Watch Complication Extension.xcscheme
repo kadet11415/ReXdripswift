@@ -121,14 +121,6 @@
             ReferencedContainer = "container:xdrip.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
-      <MacroExpansion>
-         <BuildableReference
-            BuildableIdentifier = "primary"
-            BlueprintIdentifier = "479359842B88B95A007D3CEE"
-            BuildableName = "xDrip Watch Complication Extension.appex"
-            ReferencedContainer = "container:xdrip.xcodeproj">
-         </BuildableReference>
-      </MacroExpansion>
    </ProfileAction>
    <AnalyzeAction
       buildConfiguration = "Debug">

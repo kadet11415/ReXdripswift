@@ -1001,6 +1001,7 @@
 		C8BDB13F756A2FDAFC46B664 /* OttaiRegionalTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 091CF409B62202405425C21E /* OttaiRegionalTransport.swift */; };
 		83E895E05EE6AAE089C134A9 /* OttaiSecureHTTP.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67F0D292F421EA4F0DD39F2B /* OttaiSecureHTTP.swift */; };
 		F88C1218F89657CE33CBDAFE /* OttaiAccountSensors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45D8160E99F5AE21A23E4E11 /* OttaiAccountSensors.swift */; };
+		256AB57A65734BAC870F7988 /* OttaiLifecycleStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DB04DB2D3B44B47B5207049 /* OttaiLifecycleStatus.swift */; };
 		47759F63278157362782A489 /* OttaiGlobalContract.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99F0D22BFFD8F26B0545AFF6 /* OttaiGlobalContract.swift */; };
 		365A060645E41460E00FB92B /* OttaiNFCWake.swift in Sources */ = {isa = PBXBuildFile; fileRef = 719633622EB3AEDDD69932F5 /* OttaiNFCWake.swift */; };
 		D237B2428AE011CB4DC5F5BE /* OttaiLoginFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37517520394A55812D9E91B2 /* OttaiLoginFlow.swift */; };
@@ -1008,6 +1009,7 @@
 		F33B7197351ABF169804EB87 /* OttaiNetSecurityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CF81A9B0EF274C197C1C68F /* OttaiNetSecurityTests.swift */; };
 		47E9CFAE7D58321A1C39CE89 /* OttaiRegionalTransportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8A97D82019C93C2CE86A7B6 /* OttaiRegionalTransportTests.swift */; };
 		9264B9B389F43524A83E2D84 /* OttaiAccountSensorsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F291D37D428A82651C62A615 /* OttaiAccountSensorsTests.swift */; };
+		828DF868A9764CA38C87E1EC /* OttaiLifecycleStatusTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB5CB0FD745E43F2928481DF /* OttaiLifecycleStatusTests.swift */; };
 		0DDCE492A87A910F4558ECF6 /* OttaiLoginFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F285ECA8A6D051C69039ECE4 /* OttaiLoginFlowTests.swift */; };
 		46EA31A4775C73E433617ADC /* OttaiGlobalLoginTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D6A58C487D651B14EAA0611 /* OttaiGlobalLoginTests.swift */; };
 		4D820001301F900900000002 /* libre2swift_bridge.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D820001301F900900000001 /* libre2swift_bridge.cpp */; };
@@ -2507,6 +2509,7 @@
 		091CF409B62202405425C21E /* OttaiRegionalTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OttaiRegionalTransport.swift"; path = "xDrip/BluetoothTransmitter/CGM/Ottai/Core/OttaiRegionalTransport.swift"; sourceTree = SOURCE_ROOT; };
 		67F0D292F421EA4F0DD39F2B /* OttaiSecureHTTP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OttaiSecureHTTP.swift"; path = "xDrip/BluetoothTransmitter/CGM/Ottai/Core/OttaiSecureHTTP.swift"; sourceTree = SOURCE_ROOT; };
 		45D8160E99F5AE21A23E4E11 /* OttaiAccountSensors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OttaiAccountSensors.swift"; path = "xDrip/BluetoothTransmitter/CGM/Ottai/Core/OttaiAccountSensors.swift"; sourceTree = SOURCE_ROOT; };
+		6DB04DB2D3B44B47B5207049 /* OttaiLifecycleStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OttaiLifecycleStatus.swift"; path = "xDrip/BluetoothTransmitter/CGM/Ottai/Core/OttaiLifecycleStatus.swift"; sourceTree = SOURCE_ROOT; };
 		99F0D22BFFD8F26B0545AFF6 /* OttaiGlobalContract.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OttaiGlobalContract.swift"; path = "xDrip/BluetoothTransmitter/CGM/Ottai/Core/OttaiGlobalContract.swift"; sourceTree = SOURCE_ROOT; };
 		719633622EB3AEDDD69932F5 /* OttaiNFCWake.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OttaiNFCWake.swift"; path = "xDrip/BluetoothTransmitter/CGM/Ottai/Core/OttaiNFCWake.swift"; sourceTree = SOURCE_ROOT; };
 		37517520394A55812D9E91B2 /* OttaiLoginFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OttaiLoginFlow.swift"; path = "xDrip/BluetoothTransmitter/CGM/Ottai/Core/OttaiLoginFlow.swift"; sourceTree = SOURCE_ROOT; };
@@ -2514,6 +2517,7 @@
 		5CF81A9B0EF274C197C1C68F /* OttaiNetSecurityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OttaiNetSecurityTests.swift"; path = "xDrip Tests/OttaiNetSecurityTests.swift"; sourceTree = SOURCE_ROOT; };
 		A8A97D82019C93C2CE86A7B6 /* OttaiRegionalTransportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OttaiRegionalTransportTests.swift"; path = "xDrip Tests/OttaiRegionalTransportTests.swift"; sourceTree = SOURCE_ROOT; };
 		F291D37D428A82651C62A615 /* OttaiAccountSensorsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OttaiAccountSensorsTests.swift"; path = "xDrip Tests/OttaiAccountSensorsTests.swift"; sourceTree = SOURCE_ROOT; };
+		AB5CB0FD745E43F2928481DF /* OttaiLifecycleStatusTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OttaiLifecycleStatusTests.swift"; path = "xDrip Tests/OttaiLifecycleStatusTests.swift"; sourceTree = SOURCE_ROOT; };
 		F285ECA8A6D051C69039ECE4 /* OttaiLoginFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OttaiLoginFlowTests.swift"; path = "xDrip Tests/OttaiLoginFlowTests.swift"; sourceTree = SOURCE_ROOT; };
 		5D6A58C487D651B14EAA0611 /* OttaiGlobalLoginTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OttaiGlobalLoginTests.swift"; path = "xDrip Tests/OttaiGlobalLoginTests.swift"; sourceTree = SOURCE_ROOT; };
 		F5D689205B8F2029594C3DA6 /* SyaiFrameCipher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/BLE/Frames/SyaiFrameCipher.swift"; sourceTree = SOURCE_ROOT; };
@@ -2741,6 +2745,7 @@
 				719633622EB3AEDDD69932F5 /* OttaiNFCWake.swift */,
 				99F0D22BFFD8F26B0545AFF6 /* OttaiGlobalContract.swift */,
 				45D8160E99F5AE21A23E4E11 /* OttaiAccountSensors.swift */,
+				6DB04DB2D3B44B47B5207049 /* OttaiLifecycleStatus.swift */,
 				67F0D292F421EA4F0DD39F2B /* OttaiSecureHTTP.swift */,
 				091CF409B62202405425C21E /* OttaiRegionalTransport.swift */,
 				4EFAF67ABC87895110E03927 /* OttaiPhoneNumber.swift */,
@@ -3339,6 +3344,7 @@
 				7A8B9C0D1E2F3A4B5C6D7E8F /* OttaiSecretsTests.swift */,
 				F285ECA8A6D051C69039ECE4 /* OttaiLoginFlowTests.swift */,
 				F291D37D428A82651C62A615 /* OttaiAccountSensorsTests.swift */,
+				AB5CB0FD745E43F2928481DF /* OttaiLifecycleStatusTests.swift */,
 				A8A97D82019C93C2CE86A7B6 /* OttaiRegionalTransportTests.swift */,
 				5CF81A9B0EF274C197C1C68F /* OttaiNetSecurityTests.swift */,
 				4D7A00053014000100000001 /* TroubleshootingLogTests.swift */,
@@ -5478,6 +5484,7 @@
 				8B9C0D1E2F3A4B5C6D7E8F90 /* OttaiSecretsTests.swift in Sources */,
 				0DDCE492A87A910F4558ECF6 /* OttaiLoginFlowTests.swift in Sources */,
 				9264B9B389F43524A83E2D84 /* OttaiAccountSensorsTests.swift in Sources */,
+				828DF868A9764CA38C87E1EC /* OttaiLifecycleStatusTests.swift in Sources */,
 				47E9CFAE7D58321A1C39CE89 /* OttaiRegionalTransportTests.swift in Sources */,
 				F33B7197351ABF169804EB87 /* OttaiNetSecurityTests.swift in Sources */,
 				4F3200013008000100000001 /* BgReadingTrendTests.swift in Sources */,
@@ -5605,6 +5612,7 @@
 				365A060645E41460E00FB92B /* OttaiNFCWake.swift in Sources */,
 				47759F63278157362782A489 /* OttaiGlobalContract.swift in Sources */,
 				F88C1218F89657CE33CBDAFE /* OttaiAccountSensors.swift in Sources */,
+				256AB57A65734BAC870F7988 /* OttaiLifecycleStatus.swift in Sources */,
 				83E895E05EE6AAE089C134A9 /* OttaiSecureHTTP.swift in Sources */,
 				C8BDB13F756A2FDAFC46B664 /* OttaiRegionalTransport.swift in Sources */,
 				52802DB9CFDCDC0AA4BE8BE4 /* DexcomWatchProtocol.swift in Sources */,

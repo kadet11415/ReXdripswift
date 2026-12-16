@@ -110,6 +110,9 @@
 "sensorManagementCGMType" = "Тип CGM";
 "sensorManagementLastCalibration" = "Последняя";
 "sensorManagementStatusActive" = "Сенсор активен";
+"sensorManagementStatusSignalLost" = "Потеря сигнала";
+"sensorManagementStatusSensorFailed" = "Сбой сенсора";
+"sensorManagementStatusUnactivated" = "Сенсор не активирован";
 "sensorManagementStarted" = "Начало";
 "sensorManagementEnds" = "Конец";
 "sensorHealthPersistentNoiseTitle" = "Очень высокий шум сенсора";

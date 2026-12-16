@@ -656,6 +656,32 @@ struct SensorManagementView: View {
             warmupMinutes = nil
         }
 
+        // WS-6 (б): map Ottai device state / guard attention onto the donor
+        // lifecycle fault states (signal loss / sensor failed / not activated).
+        // The generic chain below still covers notStarted/warmingUp/expired/active.
+        var ottaiFaultTitle: String?
+        var ottaiFaultColor: Color = .red
+        if transmitterType == .ottai, let ottai = transmitter as? CGMOttaiTransmitter, activeSensor != nil {
+            let lifecycle = OttaiLifecycleStatus.lifecycle(.init(
+                paired: true,
+                activatedAt: activeSensor?.startDate,
+                latestReadingAt: ottai.lastGlucoseAtMs > 0 ? Date(timeIntervalSince1970: Double(ottai.lastGlucoseAtMs) / 1000) : nil,
+                hasLiveMonitor: ottai.connectedPeripheral != nil,
+                activeDuration: maxSensorAgeInDays > 0 ? maxSensorAgeInDays * 86_400 : nil,
+                preheatDuration: warmupMinutes.map { $0 * 60 },
+                commandStatus: ottai.commandStatus >= 0 ? ottai.commandStatus : nil,
+                guardAttention: ottai.plausibilityAttentionActive
+            ))
+            if let title = OttaiLifecycleStatus.statusTitle(for: lifecycle) {
+                ottaiFaultTitle = title
+                if case .signalLost = lifecycle {
+                    ottaiFaultColor = .orange
+                } else {
+                    ottaiFaultColor = .red
+                }
+            }
+        }
+
         let remainingMinutes = (elapsedMinutes != nil && maxSensorAgeInDays > 0) ? ((maxSensorAgeInDays * 24 * 60) - (elapsedMinutes ?? 0)) : nil
         let expiryDate = SensorExpirySnapshot.expiryDate(startDate: startDate, lifetimeDays: maxSensorAgeInDays)
 
@@ -689,6 +715,9 @@ struct SensorManagementView: View {
                 statusTitle = algorithmState.description
                 statusColor = dexcomSensorStatusColor(algorithmState.indicatorColor)
             }
+        } else if let ottaiFaultTitle {
+            statusTitle = ottaiFaultTitle
+            statusColor = ottaiFaultColor
         } else if activeSensor == nil {
             statusTitle = Texts_HomeView.sensorManagementStatusNotStarted
             statusColor = Color(.systemGray)
@@ -702,7 +731,7 @@ struct SensorManagementView: View {
             statusTitle = Texts_HomeView.sensorManagementStatusActive
             statusColor = Color.green
         }
-        let usesNormalStatusTextColor = activeSensor != nil && warmupReadyTimeString == nil && !(remainingMinutes.map { $0 < 0 } ?? false)
+        let usesNormalStatusTextColor = activeSensor != nil && warmupReadyTimeString == nil && ottaiFaultTitle == nil && !(remainingMinutes.map { $0 < 0 } ?? false)
 
         let expiryFooter: String?
         if activeSensor != nil, warmupReadyTimeString == nil, maxSensorAgeInDays > 0, let expiryDate {

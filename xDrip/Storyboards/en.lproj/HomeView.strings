@@ -149,6 +149,9 @@
 "sensorManagementCGMType" = "CGM Type";
 "sensorManagementLastCalibration" = "Last";
 "sensorManagementStatusActive" = "Sensor Active";
+"sensorManagementStatusSignalLost" = "Signal Loss";
+"sensorManagementStatusSensorFailed" = "Sensor Failed";
+"sensorManagementStatusUnactivated" = "Sensor Not Activated";
 "sensorManagementStarted" = "Started";
 "sensorManagementEnds" = "Ends";
 "sensorManagementCalibrationValue" = "Calibration Value";

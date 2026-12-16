@@ -385,6 +385,19 @@ enum Texts_HomeView {
         return NSLocalizedString("sensorManagementStatusNotStarted", tableName: filename, bundle: Bundle.main, value: "Not Started", comment: "sensor management status label")
     }()
 
+    // WS-6 (б): donor lifecycle states the generic xDrip chain does not cover.
+    static let sensorManagementStatusSignalLost:String = {
+        return NSLocalizedString("sensorManagementStatusSignalLost", tableName: filename, bundle: Bundle.main, value: "Signal Loss", comment: "sensor management status label")
+    }()
+
+    static let sensorManagementStatusSensorFailed:String = {
+        return NSLocalizedString("sensorManagementStatusSensorFailed", tableName: filename, bundle: Bundle.main, value: "Sensor Failed", comment: "sensor management status label")
+    }()
+
+    static let sensorManagementStatusUnactivated:String = {
+        return NSLocalizedString("sensorManagementStatusUnactivated", tableName: filename, bundle: Bundle.main, value: "Sensor Not Activated", comment: "sensor management status label")
+    }()
+
     static let sensorManagementNoSensor:String = {
         return NSLocalizedString("sensorManagementNoSensor", tableName: filename, bundle: Bundle.main, value: "No Sensor", comment: "banner title when no sensor session is active")
     }()
