@@ -58,6 +58,9 @@
 		8B9C0D1E2F3A4B5C6D7E8F90 /* OttaiSecretsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A8B9C0D1E2F3A4B5C6D7E8F /* OttaiSecretsTests.swift */; };
 		F6A7B8C9D0E1234567890123 /* OttaiRegionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B8C9D0E1F2345678901234 /* OttaiRegionTests.swift */; };
 		DF60C8F6A6C18C5CB7F098A2 /* OttaiCloudClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09EE74853FB148C4278C1DD1 /* OttaiCloudClient.swift */; };
+		D5A4A81BE072F34E5CB38E45 /* OttaiCloudClient+Account.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81090C58D01006FA72A79D33 /* OttaiCloudClient+Account.swift */; };
+		797A419A51537DF8C8101640 /* OttaiCloudClient+Crypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17D816BDD9870865835BCC52 /* OttaiCloudClient+Crypto.swift */; };
+		B1C32404A43C3CA89CF70237 /* OttaiCloudClient+Transport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2063091542B8B0DFA43C830F /* OttaiCloudClient+Transport.swift */; };
 		4F2600013002000200000097 /* OttaiSyaiClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F2600113002000200000097 /* OttaiSyaiClient.swift */; };
 		14FD801068B18CBB8EC4FCBA /* OttaiCloudUploader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 310FB85B4345230331321EEA /* OttaiCloudUploader.swift */; };
 		E8393C9948F10303A38E7BDA /* OttaiBleAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 187BAE275FDE4E081346A887 /* OttaiBleAuth.swift */; };
@@ -1214,6 +1217,9 @@
 		D17EC7380000000000000001 /* xdrip v38.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = "xdrip v38.xcdatamodel"; sourceTree = "<group>"; };
 		D17EC7330000000000000002 /* xdrip v33 Ottai.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = "xdrip v33 Ottai.xcdatamodel"; sourceTree = "<group>"; };
 		09EE74853FB148C4278C1DD1 /* OttaiCloudClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OttaiCloudClient.swift; sourceTree = "<group>"; };
+		81090C58D01006FA72A79D33 /* OttaiCloudClient+Account.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "OttaiCloudClient+Account.swift"; sourceTree = "<group>"; };
+		17D816BDD9870865835BCC52 /* OttaiCloudClient+Crypto.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "OttaiCloudClient+Crypto.swift"; sourceTree = "<group>"; };
+		2063091542B8B0DFA43C830F /* OttaiCloudClient+Transport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "OttaiCloudClient+Transport.swift"; sourceTree = "<group>"; };
 		0F9DC54A8DE3925EF7CD5B8C /* Ottai+CoreDataClass.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "Ottai+CoreDataClass.swift"; sourceTree = "<group>"; };
 		0FF0721330F7432C937F01C6 /* DirectWatchSetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectWatchSetupView.swift; sourceTree = "<group>"; };
 		102D337E1C2160C7B03D5184 /* AlertTypesSettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AlertTypesSettingsView.swift; sourceTree = "<group>"; };
@@ -2732,6 +2738,9 @@
 				4EFAF67ABC87895110E03927 /* OttaiPhoneNumber.swift */,
 				AE7097940AE41A4C3A698607 /* OttaiRegistry.swift */,
 				09EE74853FB148C4278C1DD1 /* OttaiCloudClient.swift */,
+				81090C58D01006FA72A79D33 /* OttaiCloudClient+Account.swift */,
+				17D816BDD9870865835BCC52 /* OttaiCloudClient+Crypto.swift */,
+				2063091542B8B0DFA43C830F /* OttaiCloudClient+Transport.swift */,
 				4F2600113002000200000097 /* OttaiSyaiClient.swift */,
 				310FB85B4345230331321EEA /* OttaiCloudUploader.swift */,
 			);
@@ -6110,6 +6119,9 @@
 				6B8581D1BDABE338819A6B84 /* OttaiPhoneNumber.swift in Sources */,
 				A394DC7F0CC35A564469332E /* OttaiRegistry.swift in Sources */,
 				DF60C8F6A6C18C5CB7F098A2 /* OttaiCloudClient.swift in Sources */,
+				D5A4A81BE072F34E5CB38E45 /* OttaiCloudClient+Account.swift in Sources */,
+				797A419A51537DF8C8101640 /* OttaiCloudClient+Crypto.swift in Sources */,
+				B1C32404A43C3CA89CF70237 /* OttaiCloudClient+Transport.swift in Sources */,
 				4F2600013002000200000097 /* OttaiSyaiClient.swift in Sources */,
 				14FD801068B18CBB8EC4FCBA /* OttaiCloudUploader.swift in Sources */,
 				58281D5256BFCC099E79E7B9 /* CGMOttaiTransmitter.swift in Sources */,
