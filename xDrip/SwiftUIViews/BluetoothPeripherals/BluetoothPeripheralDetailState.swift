@@ -3151,34 +3151,9 @@ private extension BluetoothPeripheralDetailState {
 
 // MARK: - Ottai / Syai
 
-/// The cloud region for an Ottai / Syai account: which server and which sign-in flow.
-private enum OttaiRegion: String, CaseIterable {
-    case china = "China"
-    case global = "Global"
-    case syai = "Syai"
-
-    var apiBase: String {
-        switch self {
-        case .china: return OttaiConstants.apiBase
-        case .global: return OttaiConstants.apiBaseGlobal
-        case .syai: return OttaiConstants.apiBaseSyai
-        }
-    }
-
-    var webBase: String? {
-        switch self {
-        case .china: return nil
-        case .global: return OttaiConstants.webBaseOttai
-        case .syai: return OttaiConstants.webBaseSyai
-        }
-    }
-
-    var usesSms: Bool { self == .china }
-
-    static func from(apiBase: String) -> OttaiRegion {
-        OttaiRegion.allCases.first { $0.apiBase == apiBase } ?? .syai
-    }
-}
+// The cloud-region model (china/global/syai) is the single source of truth in
+// Ottai/Core/OttaiRegion.swift (WS-2): bases, web bases, the SMS flag and the
+// Syai wire identity live there. This file only consumes them.
 
 /// A fresh Global sensor needs its explicit preparation path when read-only Fetch
 /// cannot return keyA yet. Fetch itself must never start that preparation.

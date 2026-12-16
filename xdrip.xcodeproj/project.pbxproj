@@ -48,6 +48,8 @@
 		6B8581D1BDABE338819A6B84 /* OttaiPhoneNumber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EFAF67ABC87895110E03927 /* OttaiPhoneNumber.swift */; };
 		A394DC7F0CC35A564469332E /* OttaiRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7097940AE41A4C3A698607 /* OttaiRegistry.swift */; };
 		B8EA54913CEE6B223ACC6A4B /* OttaiConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40108EB773324614E41E9731 /* OttaiConstants.swift */; };
+		D4E5F6A7B8C9012345678901 /* OttaiRegion.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5F6A7B8C9D0123456789012 /* OttaiRegion.swift */; };
+		F6A7B8C9D0E1234567890123 /* OttaiRegionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B8C9D0E1F2345678901234 /* OttaiRegionTests.swift */; };
 		DF60C8F6A6C18C5CB7F098A2 /* OttaiCloudClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09EE74853FB148C4278C1DD1 /* OttaiCloudClient.swift */; };
 		4F2600013002000200000097 /* OttaiSyaiClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F2600113002000200000097 /* OttaiSyaiClient.swift */; };
 		14FD801068B18CBB8EC4FCBA /* OttaiCloudUploader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 310FB85B4345230331321EEA /* OttaiCloudUploader.swift */; };
@@ -1270,6 +1272,8 @@
 		3DBC8BB898BFD4C30858ED5D /* CareLinkFollowerSettings.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CareLinkFollowerSettings.swift; sourceTree = "<group>"; };
 		3F6571878A2FB820AD23E8D7 /* zh */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = zh; path = xDrip/Storyboards/zh.lproj/Libre3.strings; sourceTree = SOURCE_ROOT; };
 		40108EB773324614E41E9731 /* OttaiConstants.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OttaiConstants.swift; sourceTree = "<group>"; };
+		E5F6A7B8C9D0123456789012 /* OttaiRegion.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OttaiRegion.swift; sourceTree = "<group>"; };
+		A7B8C9D0E1F2345678901234 /* OttaiRegionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OttaiRegionTests.swift"; path = "xDrip Tests/OttaiRegionTests.swift"; sourceTree = SOURCE_ROOT; };
 		4166BFB828C3501500199980 /* el */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = el; path = el.lproj/RootTab.strings; sourceTree = "<group>"; };
 		4166BFBA28C3501500199980 /* el */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = el; path = el.lproj/Treatments.strings; sourceTree = "<group>"; };
 		4166BFBB28C3501500199980 /* el */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = el; path = el.lproj/Alerts.strings; sourceTree = "<group>"; };
@@ -2695,6 +2699,7 @@
 			isa = PBXGroup;
 			children = (
 				40108EB773324614E41E9731 /* OttaiConstants.swift */,
+				E5F6A7B8C9D0123456789012 /* OttaiRegion.swift */,
 				7FA1EB69C25CDA25ADA2E74D /* OttaiCrypto.swift */,
 				187BAE275FDE4E081346A887 /* OttaiBleAuth.swift */,
 				FC4C2CD24CCBDD12F4AAD88F /* OttaiParser.swift */,
@@ -3298,6 +3303,7 @@
 				4F2600113002000200000099 /* OttaiStartupBackfillTests.swift */,
 				4F2600113002000200000098 /* OttaiServerActivationTests.swift */,
 				5D6A58C487D651B14EAA0611 /* OttaiGlobalLoginTests.swift */,
+				A7B8C9D0E1F2345678901234 /* OttaiRegionTests.swift */,
 				F285ECA8A6D051C69039ECE4 /* OttaiLoginFlowTests.swift */,
 				F291D37D428A82651C62A615 /* OttaiAccountSensorsTests.swift */,
 				A8A97D82019C93C2CE86A7B6 /* OttaiRegionalTransportTests.swift */,
@@ -5426,6 +5432,7 @@
 				4D820001301F900500000001 /* Libre2Gen2ExchangeTests.swift in Sources */,
 				4D820001301F900200000001 /* Libre2Gen2CryptoTests.swift in Sources */,
 				46EA31A4775C73E433617ADC /* OttaiGlobalLoginTests.swift in Sources */,
+				F6A7B8C9D0E1234567890123 /* OttaiRegionTests.swift in Sources */,
 				0DDCE492A87A910F4558ECF6 /* OttaiLoginFlowTests.swift in Sources */,
 				9264B9B389F43524A83E2D84 /* OttaiAccountSensorsTests.swift in Sources */,
 				47E9CFAE7D58321A1C39CE89 /* OttaiRegionalTransportTests.swift in Sources */,
@@ -6069,6 +6076,7 @@
 				D41F32922827240E00861B3D /* SettingsViewHousekeeperSettingsViewModel.swift in Sources */,
 				F8FDFEAD260DE1B90047597D /* ConstantsUI.swift in Sources */,
 				B8EA54913CEE6B223ACC6A4B /* OttaiConstants.swift in Sources */,
+				D4E5F6A7B8C9012345678901 /* OttaiRegion.swift in Sources */,
 				5E654193B5CBF596D6D66001 /* OttaiCrypto.swift in Sources */,
 				E8393C9948F10303A38E7BDA /* OttaiBleAuth.swift in Sources */,
 				13A4747AD828AEAD1B723DFE /* OttaiParser.swift in Sources */,
