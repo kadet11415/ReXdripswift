@@ -1046,6 +1046,7 @@
 		7FC440AB2E5017B4311DD0D3 /* SyaiKeychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 088A4EFA2A78DED6831CD9A4 /* SyaiKeychain.swift */; };
 		6633C93563319C1916745868 /* LocalizedStringShim.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFCB9F6CABBC5B082533B209 /* LocalizedStringShim.swift */; };
 		CC1453BDF136A939363D473B /* CRC16Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26A88027CB4FC0FF0C1135D1 /* CRC16Tests.swift */; };
+		B3F7A1C9D2E54068A4C1E907 /* OttaiSafetyNumbersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5E8B0D4F6A219375C8E0B2D /* OttaiSafetyNumbersTests.swift */; };
 		3964D01D4C7F9974AD21549E /* SyaiAccountSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0405B4E099EA70DF33E11538 /* SyaiAccountSessionTests.swift */; };
 		1CAFC440F7ABBCACCB3D97B5 /* SyaiActivationFrameTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F936C0D2FDEBF2A58699A72D /* SyaiActivationFrameTests.swift */; };
 		1FA5B843069C06CE19F9C0D1 /* SyaiActivationSequenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35E9C96A6C48DCCBFA8AF696 /* SyaiActivationSequenceTests.swift */; };
@@ -2534,6 +2535,7 @@
 		088A4EFA2A78DED6831CD9A4 /* SyaiKeychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Services/SyaiKeychain.swift"; sourceTree = SOURCE_ROOT; };
 		BFCB9F6CABBC5B082533B209 /* LocalizedStringShim.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Shims/LocalizedStringShim.swift"; sourceTree = SOURCE_ROOT; };
 		26A88027CB4FC0FF0C1135D1 /* CRC16Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/CRC16Tests.swift"; sourceTree = SOURCE_ROOT; };
+		C5E8B0D4F6A219375C8E0B2D /* OttaiSafetyNumbersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/OttaiSafetyNumbersTests.swift"; sourceTree = SOURCE_ROOT; };
 		0405B4E099EA70DF33E11538 /* SyaiAccountSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiAccountSessionTests.swift"; sourceTree = SOURCE_ROOT; };
 		F936C0D2FDEBF2A58699A72D /* SyaiActivationFrameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiActivationFrameTests.swift"; sourceTree = SOURCE_ROOT; };
 		35E9C96A6C48DCCBFA8AF696 /* SyaiActivationSequenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiActivationSequenceTests.swift"; sourceTree = SOURCE_ROOT; };
@@ -4764,6 +4766,7 @@
 			isa = PBXGroup;
 			children = (
 				26A88027CB4FC0FF0C1135D1 /* CRC16Tests.swift */,
+				C5E8B0D4F6A219375C8E0B2D /* OttaiSafetyNumbersTests.swift */,
 				0405B4E099EA70DF33E11538 /* SyaiAccountSessionTests.swift */,
 				F936C0D2FDEBF2A58699A72D /* SyaiActivationFrameTests.swift */,
 				35E9C96A6C48DCCBFA8AF696 /* SyaiActivationSequenceTests.swift */,
@@ -5392,6 +5395,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				CC1453BDF136A939363D473B /* CRC16Tests.swift in Sources */,
+				B3F7A1C9D2E54068A4C1E907 /* OttaiSafetyNumbersTests.swift in Sources */,
 				3964D01D4C7F9974AD21549E /* SyaiAccountSessionTests.swift in Sources */,
 				1CAFC440F7ABBCACCB3D97B5 /* SyaiActivationFrameTests.swift in Sources */,
 				1FA5B843069C06CE19F9C0D1 /* SyaiActivationSequenceTests.swift in Sources */,

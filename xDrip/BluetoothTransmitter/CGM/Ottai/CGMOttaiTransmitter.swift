@@ -50,7 +50,11 @@ final class CGMOttaiTransmitter: BluetoothTransmitter, CGMTransmitter {
 
     private let log = OSLog(subsystem: ConstantsLog.subSystem, category: ConstantsLog.categoryCGMOttai)
 
-    private static let mgdlPerMmoll: Double = 18.0
+    // mg/dL per mmol/L: the blood-glucose molar mass (180.1559 g/mol), matching
+    // Nightscout's MMOL_TO_MGDL, Android xDrip and the vendored SyaiGlucoseDecoder.
+    // The donor pins its RPN literal to the same value; OttaiSafetyNumbersTests keeps
+    // the two in sync. Internal (not private) so the test target can pin it.
+    static let mgdlPerMmoll: Double = 18.01559
     private static let recordIntervalMs: Int64 = 60_000
     private static let maxLivePollIntervalMs: Int64 = 60_000
     private static let historyRequestChunkRecords = 270
