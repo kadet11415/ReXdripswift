@@ -76,4 +76,54 @@ final class OttaiSafetyNumbersTests: XCTestCase {
         XCTAssertTrue(SyaiFrameParser.isVerified(parseVersion: "V1.7"))
         XCTAssertFalse(SyaiFrameParser.isVerified(parseVersion: "V1.5"))
     }
+
+    // MARK: - WS-1 hybrid version gate (user decision 2026-12-16: the version
+    // confirms the record size only when content evidence is weak; unverified
+    // texts are logged once, readings are never dropped)
+
+    func testVersionConfirmedRecordSizeFollowsDonorMapping() {
+        XCTAssertEqual(OttaiParser.versionConfirmedRecordSize("E1.2.6(V1.7.SH2616.1),STDRD"), 9)
+        XCTAssertEqual(OttaiParser.versionConfirmedRecordSize("V1.7.SH2640.3"), 9)
+        XCTAssertEqual(OttaiParser.versionConfirmedRecordSize("E2.0.3(V1.8.SH2700.1),STDRD"), 9)
+        XCTAssertEqual(OttaiParser.versionConfirmedRecordSize("V2.0."), 9)
+        XCTAssertEqual(OttaiParser.versionConfirmedRecordSize("V1.6.SH2500.1"), 8)
+        // Unverified texts: the version layer adds no confirmation.
+        XCTAssertNil(OttaiParser.versionConfirmedRecordSize("V1.9.SH2700.1"))
+        XCTAssertNil(OttaiParser.versionConfirmedRecordSize("V2.0"))
+        XCTAssertNil(OttaiParser.versionConfirmedRecordSize("v1.7.SH2640.3"))
+        XCTAssertNil(OttaiParser.versionConfirmedRecordSize("V1.07.SH2640.3"))
+        XCTAssertNil(OttaiParser.versionConfirmedRecordSize(""))
+    }
+
+    func testChooseRecordSizeHybridVersionLayer() {
+        // Weak content evidence (all-zero body): the version layer decides.
+        let zeros = [UInt8](repeating: 0, count: OttaiParser.headerSize + 32)
+        XCTAssertEqual(OttaiParser.chooseRecordSize(zeros, deviceVersion: "V1.7.SH2616.1"), 9)
+        XCTAssertEqual(OttaiParser.chooseRecordSize(zeros, deviceVersion: "V2.0."), 9)
+        XCTAssertEqual(OttaiParser.chooseRecordSize(zeros, deviceVersion: "V1.6.SH2500.1"), 8)
+        // Unverified text: version layer stays out; the old data guess remains.
+        XCTAssertEqual(OttaiParser.chooseRecordSize(zeros, deviceVersion: "V1.9.SH2700.1"), 8)
+        XCTAssertEqual(OttaiParser.chooseRecordSize(zeros, deviceVersion: ""), 8)
+        XCTAssertEqual(OttaiParser.decisiveRecordSize(zeros, deviceVersion: "V1.7.SH2616.1"), 9)
+        XCTAssertNil(OttaiParser.decisiveRecordSize(zeros, deviceVersion: "V1.9.SH2700.1"))
+    }
+
+    func testContentEvidenceBeatsTheVersionLayer() {
+        // Four well-formed 8-byte records (current 1000 LE at body+4..5, temp
+        // 1.00 at body+6..7): content evidence decisively says 8 even though
+        // the version layer says 9. Content must win — that is the hybrid.
+        var payload = [UInt8](repeating: 0, count: OttaiParser.headerSize + 32)
+        for i in 0..<4 {
+            let off = OttaiParser.headerSize + i * 8
+            payload[off + 4] = UInt8(1000 & 0xFF)
+            payload[off + 5] = UInt8(1000 >> 8)
+            payload[off + 6] = 100
+            payload[off + 7] = 0
+        }
+        let (nine, eight) = OttaiParser.recordSizeEvidence(payload)
+        XCTAssertEqual(nine, 0)
+        XCTAssertEqual(eight, 4)
+        XCTAssertEqual(OttaiParser.chooseRecordSize(payload, deviceVersion: "V1.7.SH2616.1"), 8)
+        XCTAssertEqual(OttaiParser.decisiveRecordSize(payload, deviceVersion: "V1.7.SH2616.1"), 8)
+    }
 }

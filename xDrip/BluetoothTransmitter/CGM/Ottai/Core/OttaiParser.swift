@@ -134,9 +134,36 @@ enum OttaiParser {
             if let size = confirmedEFamilies[key] { return size }
         }
         // Old version texts without an E-number. V1.5 is always 8 bytes.
-        // V1.7 is not clear, so it is not listed here and we guess from the data.
         if deviceVersion.range(of: "V1.5", options: .caseInsensitive) != nil { return bleRecordSize }
-        return nil
+        // WS-1 hybrid gate: donor-verified families confirm here; unverified texts
+        // log once and fall through to the data guess. Content evidence always wins.
+        return versionConfirmedRecordSize(deviceVersion)
+    }
+
+    /// WS-1 hybrid version gate (user decision 2026-12-16): the firmware text
+    /// confirms the record size ONLY when content evidence is weak — it never
+    /// rejects readings. Donor mapping (SyaiFrameParser.parseVersion, hardware-
+    /// verified on ground-truth fixtures): V1.7/V1.8./V2.0. -> 9-byte records,
+    /// V1.6 -> 8-byte records; everything else (V1.5, V1.9, V1.07, bare "V2.0",
+    /// empty text) is unverified: no confirmation, logged once per distinct text.
+    static func versionConfirmedRecordSize(_ deviceVersion: String) -> Int? {
+        let parseVersion = SyaiFrameParser.parseVersion(forDeviceVersion: deviceVersion)
+        guard SyaiFrameParser.isVerified(parseVersion: parseVersion) else {
+            logUnverifiedVersion(deviceVersion)
+            return nil
+        }
+        return parseVersion == "V1.6" ? bleRecordSize : bleRecordSizeE12
+    }
+
+    private static var loggedUnverifiedVersions = Set<String>()
+    private static let loggedUnverifiedVersionsLock = NSLock()
+
+    private static func logUnverifiedVersion(_ deviceVersion: String) {
+        loggedUnverifiedVersionsLock.lock()
+        let first = loggedUnverifiedVersions.insert(deviceVersion).inserted
+        loggedUnverifiedVersionsLock.unlock()
+        guard first else { return }
+        NSLog("OTTAI-VERSION unverified firmware text \"%@\" — content evidence governs record size, readings are not dropped", deviceVersion)
     }
 
     /// Count the records that pass the simple validity check for this record size.
