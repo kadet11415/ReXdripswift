@@ -78,8 +78,10 @@
 2. Аналогично `OttaiCloudClient.swift` (95 КБ) → Account/Crypto/Telemetry extensions по структуре донора.
 3. После каждого файла: `plutil -lint` pbxproj → сборка → тесты.
 
-### WS-6. Опционально (по желанию)
-- Applicator QR-пейринг, simulation mode для симулятора, history store под xDrip-модель, lifecycle→xDrip statuses маппинг.
+### WS-6. Опционально (по желанию) — ✅ (1) чистые типы vendored; интеграции ждут решения
+- ✅ **Слайс 1 (16.12):** vendored `SyaiKit/Sensor/SyaiSensorLifecycle.swift` (122 строки, донорский local `LocalizedString` удалён — работает через target-шим) + `SyaiKit/Sensor/SyaiAlertCondition.swift` (71 строка, TRIMMED: LoopKit-члены identifier/alert/interruptionLevel удалены — в target нет LoopKit; enum+currentlyFiring+title/body дословно) + тесты `SyaiSensorLifecycleTests` (11) + `SyaiSensorAgeTests` (3) + `SyaiAlertConditionTests` (2 pure; 3 LoopKit-теста удалены вместе сtrimmed-типом). pbxproj +14 (plutil OK). Прогон: все зелёные (PlausibilityGuard 13, SensorStore 29 — sanity). Удалён мёртвый `Libre2SecureRandom.swift` (0 ссылок, не в pbxproj).
+- ✅ **Уже было vendored+ wired (WS-0):** `SyaiApplicatorCode` (+тесты), `SyaiSensorHistoryStore`, `SyaiSensorStore` — приложение QR→MAC хелпер и history store готовы на уровне типов.
+- ⏸ **Интеграции (требуют «Добро», меняют поведение приложения):** (а) simulation mode для симулятора — донорский `CGMManager+Simulation` связан с `SyaiCGMManager`+LoopKit, нужна адаптация под ingest-путь `CGMOttaiTransmitter`; (б) lifecycle→xDrip statuses маппинг в UI (типы готовы); (в) applicator QR-скан → пре-фильтр BLE-скана (хелпер готов); (г) донорский pairing-flow (`CGMManager+Pairing`/`SyaiPairingService`) — у target свой рабочий Ottai activation-путь, ценность под вопросом.
 
 ---
 

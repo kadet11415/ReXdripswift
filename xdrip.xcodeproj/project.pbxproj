@@ -1033,6 +1033,8 @@
 		EF0F6843C7575DB6194C92F3 /* SyaiApplicatorCode.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE8C73105BD65B067B49E908 /* SyaiApplicatorCode.swift */; };
 		3A193F700E7E5C7BFB1F9C10 /* SyaiActivationFrame.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78C64EE8EFBC47B4136D9DE5 /* SyaiActivationFrame.swift */; };
 		E5A2EC3632B0E16D87C819F8 /* SyaiPlausibilityGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A55767E9D7AE67962ABF5D4 /* SyaiPlausibilityGuard.swift */; };
+		A10A28FF1CB3B4113D7F37FF /* SyaiAlertCondition.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9BEDF09A0EA29678D9E4DE6 /* SyaiAlertCondition.swift */; };
+		5B945FDA4F27A6EF05183127 /* SyaiSensorLifecycle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5098312EFA8BDD0379211E6F /* SyaiSensorLifecycle.swift */; };
 		8E4203E52E9FC1A637C08EFD /* SyaiSensorHistoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2AA08236D33492F7B20E90A /* SyaiSensorHistoryStore.swift */; };
 		25532AE9DEE710BE7C85E705 /* SyaiSensorStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA16C3E7BE938FF5070218A3 /* SyaiSensorStore.swift */; };
 		A0EDBE701688EBB75EE3A90D /* SyaiAccountSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = F89804DE048412E5757ECAAB /* SyaiAccountSession.swift */; };
@@ -1076,6 +1078,8 @@
 		99AE4FA3E5AA2634505A0082 /* SyaiLoginTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBA48661CA93E89279F6CC /* SyaiLoginTests.swift */; };
 		BDCA90EF50D91A0B7D0A85B1 /* SyaiNotifyInfoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20359B631E9EC0EE1F9DF99 /* SyaiNotifyInfoTests.swift */; };
 		BCDB29C26CB9EA054A09BED2 /* SyaiPlausibilityGuardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 077EEB15344CAD3C992F363B /* SyaiPlausibilityGuardTests.swift */; };
+		7569BCBA44DB3DE50FB578B5 /* SyaiAlertConditionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E93A8368A2B490FB1FA9982E /* SyaiAlertConditionTests.swift */; };
+		30A5CF30CE1A65E07BC99C7F /* SyaiSensorLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45BEAE44CC46B3638676E8C7 /* SyaiSensorLifecycleTests.swift */; };
 		ADA710701FF8A16D78D352CA /* SyaiRegionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C486B93CA5D43EFD74E73E4D /* SyaiRegionTests.swift */; };
 		9C0CDD07F83A6FA35E5837CD /* SyaiSensorHistoryStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28FABF4F57B3FDA12D43B6C5 /* SyaiSensorHistoryStoreTests.swift */; };
 		5CEE81A19D1BABA1A5B65D29 /* SyaiSensorSessionResetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15FFE47D72BCA61FC2299231 /* SyaiSensorSessionResetTests.swift */; };
@@ -2534,6 +2538,8 @@
 		EE8C73105BD65B067B49E908 /* SyaiApplicatorCode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Pairing/SyaiApplicatorCode.swift"; sourceTree = SOURCE_ROOT; };
 		78C64EE8EFBC47B4136D9DE5 /* SyaiActivationFrame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Sensor/SyaiActivationFrame.swift"; sourceTree = SOURCE_ROOT; };
 		3A55767E9D7AE67962ABF5D4 /* SyaiPlausibilityGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Sensor/SyaiPlausibilityGuard.swift"; sourceTree = SOURCE_ROOT; };
+		E9BEDF09A0EA29678D9E4DE6 /* SyaiAlertCondition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Sensor/SyaiAlertCondition.swift"; sourceTree = SOURCE_ROOT; };
+		5098312EFA8BDD0379211E6F /* SyaiSensorLifecycle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Sensor/SyaiSensorLifecycle.swift"; sourceTree = SOURCE_ROOT; };
 		D2AA08236D33492F7B20E90A /* SyaiSensorHistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Sensor/SyaiSensorHistoryStore.swift"; sourceTree = SOURCE_ROOT; };
 		BA16C3E7BE938FF5070218A3 /* SyaiSensorStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Sensor/SyaiSensorStore.swift"; sourceTree = SOURCE_ROOT; };
 		F89804DE048412E5757ECAAB /* SyaiAccountSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKit/Server/Account/SyaiAccountSession.swift"; sourceTree = SOURCE_ROOT; };
@@ -2577,6 +2583,8 @@
 		BBBBA48661CA93E89279F6CC /* SyaiLoginTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiLoginTests.swift"; sourceTree = SOURCE_ROOT; };
 		D20359B631E9EC0EE1F9DF99 /* SyaiNotifyInfoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiNotifyInfoTests.swift"; sourceTree = SOURCE_ROOT; };
 		077EEB15344CAD3C992F363B /* SyaiPlausibilityGuardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiPlausibilityGuardTests.swift"; sourceTree = SOURCE_ROOT; };
+		E93A8368A2B490FB1FA9982E /* SyaiAlertConditionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiAlertConditionTests.swift"; sourceTree = SOURCE_ROOT; };
+		45BEAE44CC46B3638676E8C7 /* SyaiSensorLifecycleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiSensorLifecycleTests.swift"; sourceTree = SOURCE_ROOT; };
 		C486B93CA5D43EFD74E73E4D /* SyaiRegionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiRegionTests.swift"; sourceTree = SOURCE_ROOT; };
 		28FABF4F57B3FDA12D43B6C5 /* SyaiSensorHistoryStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiSensorHistoryStoreTests.swift"; sourceTree = SOURCE_ROOT; };
 		15FFE47D72BCA61FC2299231 /* SyaiSensorSessionResetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyaiKitTests/SyaiSensorSessionResetTests.swift"; sourceTree = SOURCE_ROOT; };
@@ -4820,6 +4828,8 @@
 				BBBBA48661CA93E89279F6CC /* SyaiLoginTests.swift */,
 				D20359B631E9EC0EE1F9DF99 /* SyaiNotifyInfoTests.swift */,
 				077EEB15344CAD3C992F363B /* SyaiPlausibilityGuardTests.swift */,
+				E93A8368A2B490FB1FA9982E /* SyaiAlertConditionTests.swift */,
+				45BEAE44CC46B3638676E8C7 /* SyaiSensorLifecycleTests.swift */,
 				C486B93CA5D43EFD74E73E4D /* SyaiRegionTests.swift */,
 				28FABF4F57B3FDA12D43B6C5 /* SyaiSensorHistoryStoreTests.swift */,
 				15FFE47D72BCA61FC2299231 /* SyaiSensorSessionResetTests.swift */,
@@ -5449,6 +5459,8 @@
 				99AE4FA3E5AA2634505A0082 /* SyaiLoginTests.swift in Sources */,
 				BDCA90EF50D91A0B7D0A85B1 /* SyaiNotifyInfoTests.swift in Sources */,
 				BCDB29C26CB9EA054A09BED2 /* SyaiPlausibilityGuardTests.swift in Sources */,
+				7569BCBA44DB3DE50FB578B5 /* SyaiAlertConditionTests.swift in Sources */,
+				30A5CF30CE1A65E07BC99C7F /* SyaiSensorLifecycleTests.swift in Sources */,
 				ADA710701FF8A16D78D352CA /* SyaiRegionTests.swift in Sources */,
 				9C0CDD07F83A6FA35E5837CD /* SyaiSensorHistoryStoreTests.swift in Sources */,
 				5CEE81A19D1BABA1A5B65D29 /* SyaiSensorSessionResetTests.swift in Sources */,
@@ -5540,6 +5552,8 @@
 				EF0F6843C7575DB6194C92F3 /* SyaiApplicatorCode.swift in Sources */,
 				3A193F700E7E5C7BFB1F9C10 /* SyaiActivationFrame.swift in Sources */,
 				E5A2EC3632B0E16D87C819F8 /* SyaiPlausibilityGuard.swift in Sources */,
+				A10A28FF1CB3B4113D7F37FF /* SyaiAlertCondition.swift in Sources */,
+				5B945FDA4F27A6EF05183127 /* SyaiSensorLifecycle.swift in Sources */,
 				8E4203E52E9FC1A637C08EFD /* SyaiSensorHistoryStore.swift in Sources */,
 				25532AE9DEE710BE7C85E705 /* SyaiSensorStore.swift in Sources */,
 				A0EDBE701688EBB75EE3A90D /* SyaiAccountSession.swift in Sources */,
