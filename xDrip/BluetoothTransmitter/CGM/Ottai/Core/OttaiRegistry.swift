@@ -155,11 +155,16 @@ enum OttaiRegistry {
 
     // MARK: - session accessors
 
-    static func loadAccessToken() -> String { d.string(forKey: K.accessToken) ?? "" }
-    static func saveAccessToken(_ v: String?) { setOrRemove(K.accessToken, v) }
+    // WS-3 (P14 = dual write): the five secret/PII accessors below route
+    // through OttaiSecrets — every write lands in BOTH UserDefaults (rollback
+    // mirror) and the Keychain (protected copy); reads stay UserDefaults-first,
+    // so runtime behaviour is identical to the pre-WS-3 plain accessors.
 
-    static func loadRefreshToken() -> String { d.string(forKey: K.refreshToken) ?? "" }
-    static func saveRefreshToken(_ v: String?) { setOrRemove(K.refreshToken, v) }
+    static func loadAccessToken() -> String { OttaiSecrets.load(udKey: K.accessToken) }
+    static func saveAccessToken(_ v: String?) { OttaiSecrets.save(udKey: K.accessToken, value: v) }
+
+    static func loadRefreshToken() -> String { OttaiSecrets.load(udKey: K.refreshToken) }
+    static func saveRefreshToken(_ v: String?) { OttaiSecrets.save(udKey: K.refreshToken, value: v) }
 
     /// "Syai Tag:i:n:<uuid>", the shape the Syai Tag iOS app uses (version 3 UUID, as in SyaiKit).
     static func loadOrCreateSyaiInstallDeviceId() -> String {
@@ -174,16 +179,16 @@ enum OttaiRegistry {
         return id
     }
 
-    static func loadGlucoseSecretKey() -> String { d.string(forKey: K.glucoseSecret) ?? "" }
-    static func saveGlucoseSecretKey(_ v: String?) { setOrRemove(K.glucoseSecret, v) }
+    static func loadGlucoseSecretKey() -> String { OttaiSecrets.load(udKey: K.glucoseSecret) }
+    static func saveGlucoseSecretKey(_ v: String?) { OttaiSecrets.save(udKey: K.glucoseSecret, value: v) }
 
-    static func loadUserId() -> String { d.string(forKey: K.userId) ?? "" }
-    static func saveUserId(_ v: String?) { setOrRemove(K.userId, v) }
+    static func loadUserId() -> String { OttaiSecrets.load(udKey: K.userId) }
+    static func saveUserId(_ v: String?) { OttaiSecrets.save(udKey: K.userId, value: v) }
 
-    static func loadAccountLogin() -> String { d.string(forKey: K.accountLogin) ?? "" }
+    static func loadAccountLogin() -> String { OttaiSecrets.load(udKey: K.accountLogin) }
     static func saveAccountLogin(_ v: String?) {
         accountLock.lock(); defer { accountLock.unlock() }
-        setOrRemove(K.accountLogin, v)
+        OttaiSecrets.save(udKey: K.accountLogin, value: v)
     }
 
     static func loadApiBase() -> String {
@@ -222,6 +227,10 @@ enum OttaiRegistry {
     static func clearAccountSession(in defaults: UserDefaults = .standard) {
         accountLock.lock(); defer { accountLock.unlock() }
         for key in [K.accessToken, K.refreshToken, K.glucoseSecret, K.userId, K.sessionProfile] { defaults.removeObject(forKey: key) }
+        // WS-3 (P14 dual write): keep the Keychain mirror in sync with the
+        // UserDefaults removal. accountLogin is intentionally NOT cleared here —
+        // same retention as before WS-3.
+        OttaiSecrets.deleteKeychain(accounts: [K.accessToken, K.refreshToken, K.glucoseSecret, K.userId])
         defaults.set(UUID().uuidString, forKey: K.sessionGeneration)
     }
 
@@ -244,9 +253,10 @@ enum OttaiRegistry {
         accountLock.lock(); defer { accountLock.unlock() }
         guard expected.apiBase == OttaiConstants.apiBaseSyai, !expected.userId.isEmpty,
               accountContext() == expected, !accessToken.isEmpty else { return false }
-        setOrRemove(K.accessToken, accessToken)
-        if let refreshToken, !refreshToken.isEmpty { setOrRemove(K.refreshToken, refreshToken) }
-        if let glucoseSecretKey, !glucoseSecretKey.isEmpty { setOrRemove(K.glucoseSecret, glucoseSecretKey) }
+        // WS-3: route through the accessors so the Keychain mirror stays in sync.
+        saveAccessToken(accessToken)
+        if let refreshToken, !refreshToken.isEmpty { saveRefreshToken(refreshToken) }
+        if let glucoseSecretKey, !glucoseSecretKey.isEmpty { saveGlucoseSecretKey(glucoseSecretKey) }
         return true
     }
 

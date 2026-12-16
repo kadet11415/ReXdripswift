@@ -1159,9 +1159,12 @@ enum OttaiCloudClient {
         if OttaiCrypto.parseAuthKeys(keyAPlain) == nil { return nil }
         let methodPlain = resp.method.isEmpty ? "" : (OttaiCrypto.decryptMethod(base64Method: resp.method, glucoseSecretKey: secret, methodUpdateTime: String(resp.methodUpdateTime), mac: canonical) ?? "")
         let coeffPlain = resp.coefficient.isEmpty ? "" : (OttaiCrypto.decryptCoefficient(base64Coeff: resp.coefficient, glucoseSecretKey: secret, coeffUpdateTime: String(resp.coeffUpdateTime), mac: canonical) ?? "")
-        trace("cloud factory coefficients sensor=%{public}@ coefficients=%{public}@",
+        // WS-3: the donor redaction contract (SyaiWireRedactionTests) masks the
+        // MAC to its last two bytes and keeps factory coefficients out of the
+        // user-exportable log; the count is not sensitive.
+        trace("cloud factory coefficients sensor=%{public}@ coefficients_count=%{public}d",
               log: log, category: ConstantsLog.categoryCGMOttai, type: .info,
-              canonical, coeffPlain.isEmpty ? "missing" : coeffPlain)
+              SyaiRedact.mac(canonical), coeffPlain.isEmpty ? 0 : coeffPlain.components(separatedBy: ",").count)
         return OttaiRegistry.DeviceMaterials(
             keyAHex: keyAPlain,
             method: OttaiMethodDefaults.resolve(method: methodPlain, coefficient: coeffPlain),
