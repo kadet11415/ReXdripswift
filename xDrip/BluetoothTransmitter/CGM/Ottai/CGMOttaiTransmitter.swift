@@ -276,6 +276,14 @@ final class CGMOttaiTransmitter: BluetoothTransmitter, CGMTransmitter {
     private var lastEvaluatedSampleMs: Int64 = 0
     private var consecutiveContinuityRejects = 0
 
+    // WS-4: vendored 1:1 donor plausibility guard (SyaiPlausibilityGuard). Fed with
+    // every decoded sample in emitReading — unclamped mmol + raw current + dataNo as
+    // sequence, the same input the donor's ingest guard sees. Observability only: it
+    // never gates readings (WS-1 principle). The lock guards the mutating struct —
+    // emitReading can run on BLE/work queues.
+    private var plausibilityGuard = SyaiPlausibilityGuard()
+    private let plausibilityGuardLock = NSLock()
+
     // xDrip only: the last sensor session start reported to xDrip (see reportSensorSessionIfNeeded)
     private var lastReportedSensorStartMs: Int64 = 0
 
@@ -499,6 +507,11 @@ final class CGMOttaiTransmitter: BluetoothTransmitter, CGMTransmitter {
     /// the user switched the connection off and on by hand.
     func resetConnectionState() {
         interruptLifetimeOperation()
+        // WS-4: a new connection is a new plausibility session (donor resets the guard
+        // on pairing / bound-sensor / session start).
+        plausibilityGuardLock.lock()
+        plausibilityGuard = SyaiPlausibilityGuard()
+        plausibilityGuardLock.unlock()
         lifetimeReadOwner = nil
         lifetimeReadsBlocked = false
         commandReadOutstanding = false
@@ -1852,6 +1865,7 @@ final class CGMOttaiTransmitter: BluetoothTransmitter, CGMTransmitter {
     private func emitReading(_ r: OttaiReading, live: Bool, receivedAtMs: Int64, batch: [OttaiReading], batchIndex: Int) -> (dataNo: Int, glucose: GlucoseData)? {
         let mmol = Float(r.adjustGlucose)
         let mgdl = Double(mmol) * Self.mgdlPerMmoll
+        notePlausibilitySample(r, mmol: mmol)
         if let reason = OttaiOutputFilter.hardRejectReason(record: r.record, mmol: mmol) {
             return rejectReading(r, mmol: mmol, live: live, reason: "hard-\(reason)")
         }
@@ -1911,6 +1925,33 @@ final class CGMOttaiTransmitter: BluetoothTransmitter, CGMTransmitter {
         // xDrip only: the same reading also goes to the Syai cloud (if turned on)
         cloudUploader.enqueue(reading: r, mmol: Double(mmol), sampleMs: sampleMs, receivedAtMs: receivedAtMs, live: live)
         return (r.record.dataNo, GlucoseData(timeStamp: Date(timeIntervalSince1970: Double(sampleMs) / 1000.0), glucoseLevelRaw: mgdl))
+    }
+
+    /// WS-4: feeds the vendored 1:1 donor plausibility guard (SyaiPlausibilityGuard)
+    /// with every decoded sample: unclamped mmol, raw current, dataNo as sequence.
+    /// Same input set as the donor's ingest guard. Events are observability only
+    /// (developer trace) — they never gate readings (WS-1 principle). The donor marks
+    /// the sensor failed on `.broken`; that behavior is intentionally NOT adopted here.
+    private func notePlausibilitySample(_ r: OttaiReading, mmol: Float) {
+        plausibilityGuardLock.lock()
+        let event = plausibilityGuard.record(
+            sequence: UInt16(truncatingIfNeeded: r.record.dataNo),
+            current: Double(r.record.rawCurrent),
+            glucoseMmolL: Double(mmol))
+        plausibilityGuardLock.unlock()
+        guard let event else { return }
+        if event.level == .broken {
+            trace("plausibility BROKEN: %{public}@ — dataNo=%{public}d mmol=%{public}0.2f current=%{public}d", log: log, category: ConstantsLog.categoryCGMOttai, type: .error, event.reason.rawValue, r.record.dataNo, Double(mmol), r.record.rawCurrent)
+        } else {
+            trace("plausibility attention: %{public}@ — dataNo=%{public}d mmol=%{public}0.2f current=%{public}d", log: log, category: ConstantsLog.categoryCGMOttai, type: .default, event.reason.rawValue, r.record.dataNo, Double(mmol), r.record.rawCurrent)
+        }
+    }
+
+    /// WS-4: guard state exposed for diagnostics/UI. Never gates readings.
+    var plausibilityAttentionActive: Bool {
+        plausibilityGuardLock.lock()
+        defer { plausibilityGuardLock.unlock() }
+        return plausibilityGuard.attentionActive
     }
 
     private func rejectReading(_ r: OttaiReading, mmol: Float, live: Bool, reason: String) -> (dataNo: Int, glucose: GlucoseData)? {
