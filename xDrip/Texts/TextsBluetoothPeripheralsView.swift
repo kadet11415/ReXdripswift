@@ -158,4 +158,9 @@ class Texts_BluetoothPeripheralsView {
     static let sensorAlreadyBound = NSLocalizedString("sensorAlreadyBound", tableName: filename, bundle: Bundle.main, value: "Sensor already bound", comment: "")
     static let sensorHasEnded = NSLocalizedString("sensorHasEnded", tableName: filename, bundle: Bundle.main, value: "Sensor has ended", comment: "")
     static let sensorIsActive = NSLocalizedString("sensorIsActive", tableName: filename, bundle: Bundle.main, value: "Sensor is already active", comment: "")
+    // WS-6 (в): applicator QR scan pre-filter.
+    static let scanApplicatorQR = NSLocalizedString("scanApplicatorQR", tableName: filename, bundle: Bundle.main, value: "Scan Applicator QR", comment: "button/row that opens the applicator QR scanner while adding an Ottai sensor")
+    static let applicatorScannerTitle = NSLocalizedString("applicatorScannerTitle", tableName: filename, bundle: Bundle.main, value: "Point the camera at the applicator QR code", comment: "instruction on the applicator QR scanner screen")
+    static let applicatorNotFound = NSLocalizedString("applicatorNotFound", tableName: filename, bundle: Bundle.main, value: "Applicator not found", comment: "message when the scanned applicator MAC does not match any discovered sensor")
+    static let applicatorCameraUnavailable = NSLocalizedString("applicatorCameraUnavailable", tableName: filename, bundle: Bundle.main, value: "Camera unavailable", comment: "message on the applicator QR scanner when no camera access is possible")
 }

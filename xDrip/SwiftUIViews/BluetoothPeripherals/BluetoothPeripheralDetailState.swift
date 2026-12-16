@@ -43,11 +43,15 @@ final class BluetoothPeripheralDetailState: NSObject, ObservableObject {
     @Published var ottaiShareItem: OttaiMaterialsShareItem?
     /// Presents the file importer for the Ottai materials JSON (import).
     @Published var ottaiImportPresented = false
+    /// WS-6 (в): presents the applicator QR scanner (Ottai only; always active, even during scanning).
+    @Published var showApplicatorScanner = false
 
     // MARK: - Dependencies
 
     private var bluetoothPeripheral: BluetoothPeripheral?
     private let expectedBluetoothPeripheralType: BluetoothPeripheralType
+    /// WS-6 (в): the applicator QR scan button is Ottai-only.
+    var isOttaiType: Bool { expectedBluetoothPeripheralType == .OttaiType }
     private let dexcomAddConfiguration: DexcomAddConfiguration?
     private let coreDataManager: CoreDataManager
     private weak var bluetoothPeripheralManager: BluetoothPeripheralManaging?
@@ -816,6 +820,31 @@ final class BluetoothPeripheralDetailState: NSObject, ObservableObject {
 
         DispatchQueue.main.async { [weak self] in
             self?.handleObserved(userDefaultsKey: keyPathEnum)
+        }
+    }
+    /// WS-6 (в): result of the applicator QR scan — soft pre-filter on the active
+    /// Ottai transmitter. While the filter is armed, only discoveries carrying the
+    /// scanned MAC proceed; if none does within the timeout, the filter disarms and
+    /// the user is told the applicator was not found (falls back to the full scan).
+    func applyScannedApplicatorMAC(_ mac: String) {
+        showApplicatorScanner = false
+        guard let manager = bluetoothPeripheralManager else { return }
+        let ottai: CGMOttaiTransmitter?
+        if let temp = manager.tempBlueToothTransmitterWhileScanningForNewBluetoothPeripheral as? CGMOttaiTransmitter {
+            ottai = temp
+        } else if let peripheral = bluetoothPeripheral {
+            ottai = manager.getBluetoothTransmitter(for: peripheral, createANewOneIfNecesssary: true) as? CGMOttaiTransmitter
+        } else {
+            ottai = nil
+        }
+        guard let transmitter = ottai else { return }
+        transmitter.setApplicatorFilter(mac: mac) { [weak self] in
+            self?.pendingAlert = BluetoothPeripheralDetailAlert(
+                title: Texts_BluetoothPeripheralsView.applicatorNotFound,
+                message: "",
+                primaryButtonTitle: Texts_Common.Ok,
+                primaryAction: nil
+            )
         }
     }
 }

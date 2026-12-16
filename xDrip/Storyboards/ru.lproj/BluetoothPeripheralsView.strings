@@ -123,3 +123,7 @@
 "sensorIsActive" = "Сенсор уже активен";
 "sensorAlreadyBound" = "Сенсор уже привязан";
 "sensorHasEnded" = "Сенсор завершил работу";
+"scanApplicatorQR" = "Сканировать QR аппликатора";
+"applicatorScannerTitle" = "Наведите камеру на QR-код аппликатора";
+"applicatorNotFound" = "Аппликатор не найден";
+"applicatorCameraUnavailable" = "Камера недоступна";

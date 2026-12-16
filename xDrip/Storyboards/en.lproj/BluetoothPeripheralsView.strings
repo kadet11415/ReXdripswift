@@ -123,3 +123,7 @@
 "importFailedMsg" = "The file could not be read: %@";
 "importFailedMsg2" = "The file is not a valid Ottai materials document. Export one from the device that has the sensor's keys.";
 "materialsImportedMsg" = "Sensor %@ now has local keys on this phone. Continue with the connect step; no server or login is needed.";
+"scanApplicatorQR" = "Scan Applicator QR";
+"applicatorScannerTitle" = "Point the camera at the applicator QR code";
+"applicatorNotFound" = "Applicator not found";
+"applicatorCameraUnavailable" = "Camera unavailable";

@@ -123,6 +123,14 @@ struct BluetoothPeripheralDetailView: View {
             ToolbarItemGroup(placement: .navigationBarTrailing) {
                 OnlineHelpButton(topic: state.onlineHelpTopic)
 
+                // WS-6 (в): applicator QR scan — Ottai only, always active (even during scanning).
+                if state.isOttaiType {
+                    Button(action: { state.showApplicatorScanner = true }) {
+                        Image(systemName: "qrcode.viewfinder")
+                    }
+                    .accessibilityLabel(Texts_BluetoothPeripheralsView.scanApplicatorQR)
+                }
+
                 if state.canDeletePeripheral {
                     Button(action: state.deleteButtonTapped) {
                         Image(systemName: "trash")
@@ -132,6 +140,14 @@ struct BluetoothPeripheralDetailView: View {
             }
         }
         .alert(item: $state.pendingAlert, content: makeAlert)
+        .fullScreenCover(isPresented: $state.showApplicatorScanner) {
+            // WS-6 (в): applicator QR scan → soft BLE pre-filter.
+            OttaiApplicatorScannerView(onScan: { mac in
+                state.applyScannedApplicatorMAC(mac)
+            }, onCancel: {
+                state.showApplicatorScanner = false
+            })
+        }
         .onAppear {
             state.start()
             state.setSignalStrengthVisible(true)

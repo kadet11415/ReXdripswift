@@ -3,6 +3,11 @@ import Foundation
 /// Operations exposed by BluetoothPeripheralManager to the SwiftUI Bluetooth views.
 protocol BluetoothPeripheralManaging: BluetoothTransmitterDelegate {
 
+    /// WS-6 (в): the temp transmitter used while scanning for a new device (set by
+    /// startScanningForNewDevice; lets the add-flow reach the live transmitter, e.g.
+    /// to arm the applicator QR pre-filter).
+    var tempBlueToothTransmitterWhileScanningForNewBluetoothPeripheral: BluetoothTransmitter? { get set }
+
     /// to scan for a new BluetoothPeripheral - callback will be called when a new BluetoothPeripheral is found and connected
     /// - parameters:
     ///     - transmitterId : only for devices that need a transmitterID (currently only Dexcom)
