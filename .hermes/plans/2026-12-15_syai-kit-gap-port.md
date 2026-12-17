@@ -146,3 +146,14 @@
 - Telemetry tiers — НЕ вводим (решение пользователя: безусловная отправка). Двойная запись означает, что секреты остаются в открытом plist — пользователь выбрал этот вариант осознанно (откат совместим).
 - Runtime-верификация на устройстве (логин → чистые логи) — через Xcode GUI (standing rule), после добро пользователя.
 - **ФИНАЛЬНАЯ ВЕРИФИКАЦИЯ WS-3 СЛАЙСА: ПРОЙДЕНА 2026-12-16.** Полный прогон: 1267 passed / 37 failed — все ⊂ baseline-38 (comm пусто), новых падений ноль; все 88 сюит запущены (сбоев симулятора нет); OttaiSecretsTests 6/6. WS-3 слайс 1 верифицирован (0817cb4b).
+
+## WS-7 (done 18.12, commit 3c19588a, build 4236.2)
+Двухступенчатый онбординг облака: семейство (Ottai/Syai) → регион сервера.
+- Ottai: China (api.ottai.com, SMS) / Global (seas.ottai.com, email)
+- Syai: Global (api.syai.com) / Russia (ru.syai.com) / China (api.aliyun.syai.com)
+- Identity RU/CN из SyaiKit (MIT, Nightscout Foundation); syai global сохранил app-пин 1.35.0/263931.
+- OttaiSyaiClient: base/identity/country теперь по выбранному тенанту; channel-кэш ключуется по base.
+- normalizeApiBase больше не сворачивает ru.syai.com → api.syai.com.
+- Все == apiBaseSyai сравнения → OttaiRegion.isSyaiFamily (12 мест).
+- Тесты: OttaiRegionTests переписан (+5 новых пинов), полный прогон 1343/1306/37 = baseline-37 (падения идентичны чистому HEAD — проверено stash-экспериментом).
+- На физическом iPhone 4236.2 запущен, консоль в GUI (session 76a522b000).
