@@ -172,8 +172,8 @@ enum OttaiCloudClient {
 
 
 
-    /// The Syai server goes through OttaiSyaiClient (encrypted, as the Syai Tag app).
-    static var isSyai: Bool { base() == OttaiConstants.apiBaseSyai }
+    /// The Syai family (any tenant) goes through OttaiSyaiClient (encrypted, as the Syai Tag app).
+    static var isSyai: Bool { OttaiRegion.isSyaiFamily(base()) }
 
     /// Syai needs a Syai Tag session (with a refresh token); an older login does not count.
     static var isSignedIn: Bool {

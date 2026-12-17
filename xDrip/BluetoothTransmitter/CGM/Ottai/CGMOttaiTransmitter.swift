@@ -148,7 +148,7 @@ final class CGMOttaiTransmitter: BluetoothTransmitter, CGMTransmitter {
     /// Compatibility with 4245: Syai's server owns this session and its activation
     /// frames. It is not the CN/Global 30-day provisioning/read-back operation.
     var usesLegacySyaiServerActivation: Bool {
-        activationAccount?.apiBase == OttaiConstants.apiBaseSyai
+        OttaiRegion.isSyaiFamily(activationAccount?.apiBase)
             && OttaiRegistry.loadPreparationCheckpoint(sensorId) == nil
     }
     var preparingSyaiFactory = false
@@ -458,7 +458,7 @@ final class CGMOttaiTransmitter: BluetoothTransmitter, CGMTransmitter {
                 trace("activation refused — could not persist activation intent", log: self.log, category: ConstantsLog.categoryCGMOttai, type: .error)
                 return
             }
-            if account.apiBase != OttaiConstants.apiBaseSyai,
+            if !OttaiRegion.isSyaiFamily(account.apiBase),
                self.authKeys == nil || account.apiBase == OttaiConstants.apiBase || savedPreparation?.factoryComplete == false {
                 var preparation = savedPreparation ?? OttaiPreparationCheckpoint(sensorID: self.sensorId, bluetoothID: bluetoothID,
                     apiBase: account.apiBase, userID: account.userId, authorizedAtMs: self.nowMs())

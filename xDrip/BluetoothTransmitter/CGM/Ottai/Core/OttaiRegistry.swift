@@ -203,7 +203,8 @@ enum OttaiRegistry {
     static func normalizeApiBase(_ stored: String?) -> String {
         switch stored?.trimmingCharacters(in: .whitespaces) {
         case nil, "": return OttaiConstants.apiBase
-        case OttaiConstants.apiBaseSyaiLegacy: return OttaiConstants.apiBaseSyai
+        // Syai RU/CN tenants are real distinct bases now — no folding into
+        // api.syai.com; every stored base passes through byte-identical.
         case let s?: return s
         }
     }
@@ -251,7 +252,7 @@ enum OttaiRegistry {
     static func commitRefreshedSyaiSession(_ expected: OttaiAccountContext, accessToken: String,
                                           refreshToken: String?, glucoseSecretKey: String?) -> Bool {
         accountLock.lock(); defer { accountLock.unlock() }
-        guard expected.apiBase == OttaiConstants.apiBaseSyai, !expected.userId.isEmpty,
+        guard OttaiRegion.isSyaiFamily(expected.apiBase), !expected.userId.isEmpty,
               accountContext() == expected, !accessToken.isEmpty else { return false }
         // WS-3: route through the accessors so the Keychain mirror stays in sync.
         saveAccessToken(accessToken)

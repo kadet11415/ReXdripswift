@@ -128,7 +128,7 @@ extension CGMOttaiTransmitter {
 
     func handleServerFirmware(_ value: [UInt8]) {
         let firmware = OttaiCloudClient.softwareRevision(value)
-        if activationAccount?.apiBase == OttaiConstants.apiBaseSyai {
+        if OttaiRegion.isSyaiFamily(activationAccount?.apiBase) {
             if OttaiPreparation.minor(firmware) == nil {
                 guard usesLegacySyaiServerActivation, serverFrames != nil else {
                     giveUpServerActivation("Syai firmware cannot be verified and no legacy activation frames are available."); return
@@ -239,7 +239,7 @@ extension CGMOttaiTransmitter {
                 }
             }
             func fetch() -> OttaiCloudClient.PreparationResult {
-                if account.apiBase == OttaiConstants.apiBaseSyai {
+                if OttaiRegion.isSyaiFamily(account.apiBase) {
                     return OttaiCloudClient.prepareMaterials(mac: id, version: firmware, allowBind: !wasAttempted,
                         requestedContext: account, stillAuthorized: stillAuthorized, willBind: willBind)
                 }
@@ -283,7 +283,7 @@ extension CGMOttaiTransmitter {
                 }
                 prepared.activeTimeMs = 0
                 do {
-                    if account.apiBase == OttaiConstants.apiBaseSyai {
+                    if OttaiRegion.isSyaiFamily(account.apiBase) {
                         guard self.syaiFactoryMaterialsReady(prepared) else { throw OttaiPreparation.Failure.coefficients }
                     } else if account.apiBase == OttaiConstants.apiBase { try OttaiCNPreparation.preflight(materials: prepared) }
                     else { try OttaiGlobalActivation.preflight(materials: prepared) }
@@ -636,7 +636,7 @@ extension CGMOttaiTransmitter {
             maxActiveCandidateIndex = 0
         }
         preparingCNFactory = activationAccount?.apiBase == OttaiConstants.apiBase
-        preparingSyaiFactory = activationAccount?.apiBase == OttaiConstants.apiBaseSyai && !syaiLegacyFirmwareValidated
+        preparingSyaiFactory = OttaiRegion.isSyaiFamily(activationAccount?.apiBase) && !syaiLegacyFirmwareValidated
         if activationAccount?.apiBase == OttaiConstants.apiBaseGlobal || preparingCNFactory || preparingSyaiFactory {
             guard preparingCNFactory || preparingSyaiFactory || OttaiRegistry.loadSessionProfile() == .globalPhone else {
                 failActivation("Sign in again to Global in xDrip before starting a new sensor.")

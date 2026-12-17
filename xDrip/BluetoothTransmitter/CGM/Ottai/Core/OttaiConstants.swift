@@ -45,10 +45,13 @@ enum OttaiConstants {
 
     // MARK: - Cloud
 
-    static let apiBase = "https://api.ottai.com"          // China app (phone + SMS account)
+    static let apiBase = "https://api.ottai.com"          // Ottai China app (phone + SMS account)
     static let apiBaseGlobal = "https://seas.ottai.com"   // Ottai global app (user name + password)
-    static let apiBaseSyai = "https://api.syai.com"       // Syai global app
-    static let apiBaseSyaiLegacy = "https://ru.syai.com"
+    // Syai family tenants. RU/CN host + wire identity ported from SyaiKit
+    // (MIT, Nightscout Foundation, SyaiRegion.swift); the model lives in OttaiRegion.
+    static let apiBaseSyai = "https://api.syai.com"       // Syai global tenant
+    static let apiBaseSyaiRussia = "https://ru.syai.com"  // Syai Russia tenant
+    static let apiBaseSyaiChina = "https://api.aliyun.syai.com" // Syai China tenant
     static let webBaseOttai = "https://www.ottai.com/api/cgm/web"
     static let webBaseSyai = "https://www.syai.com/api/cgm/web"
     static let prefix = "/cgm/app/server"

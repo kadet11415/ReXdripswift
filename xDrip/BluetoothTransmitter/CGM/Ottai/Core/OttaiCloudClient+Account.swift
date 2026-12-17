@@ -345,11 +345,9 @@ extension OttaiCloudClient {
     static func materialBindDeviceVersion(apiBase: String, selectedDeviceVersion: String?, failureCode: String?) -> String? {
         if let sel = selectedDeviceVersion?.trimmingCharacters(in: .whitespaces), !sel.isEmpty { return sel }
         if !(failureCode?.caseInsensitiveEquals(bizOutOfProduceTime) ?? false) { return nil }
-        switch apiBase {
-        case OttaiConstants.apiBaseSyai: return syaiMaterialBindDeviceVersion
-        case OttaiConstants.apiBaseGlobal: return globalMaterialBindDeviceVersion
-        default: return nil
-        }
+        if OttaiRegion.isSyaiFamily(apiBase) { return syaiMaterialBindDeviceVersion }
+        if apiBase == OttaiConstants.apiBaseGlobal { return globalMaterialBindDeviceVersion }
+        return nil
     }
 
     static func materialBindDeviceVersion(selectedDeviceVersion: String?, failureCode: String?) -> String? {
@@ -606,7 +604,7 @@ extension OttaiCloudClient {
             })
             return authorized() ? result : cancelled()
         }
-        if let requestedContext, requestedContext.apiBase == OttaiConstants.apiBaseSyai {
+        if let requestedContext, OttaiRegion.isSyaiFamily(requestedContext.apiBase) {
             return OttaiSyaiClient.withPreparationContext(requestedContext, stillAuthorized: stillAuthorized,
                 operation: operation) ?? cancelled()
         }

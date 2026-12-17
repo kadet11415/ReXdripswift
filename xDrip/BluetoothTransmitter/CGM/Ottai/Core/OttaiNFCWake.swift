@@ -55,7 +55,7 @@ final class OttaiNFCWake {
     private var completion: ((Outcome) -> Void)?
 
     static func requiresWake(apiBase: String) -> Bool {
-        apiBase == OttaiConstants.apiBase || apiBase == OttaiConstants.apiBaseSyai
+        apiBase == OttaiConstants.apiBase || OttaiRegion.isSyaiFamily(apiBase)
     }
 
     /// Info.plist build variables are strings; both explicit Bool and YES/true work.

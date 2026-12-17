@@ -93,7 +93,7 @@ final class OttaiCloudUploader {
     }
 
     private static var accountId: String {
-        guard OttaiRegistry.loadApiBase() == OttaiConstants.apiBaseSyai else { return "" }
+        guard OttaiRegion.isSyaiFamily(OttaiRegistry.loadApiBase()) else { return "" }
         return OttaiRegistry.loadUserId()
     }
 
@@ -102,7 +102,7 @@ final class OttaiCloudUploader {
     /// Why the upload cannot run right now, or nil when it can.
     static func unavailableReason() -> String? {
         if !OttaiRegistry.loadCloudUploadEnabled() { return "Upload is off" }
-        if OttaiRegistry.loadApiBase() != OttaiConstants.apiBaseSyai { return "Upload needs the Syai region" }
+        if !OttaiRegion.isSyaiFamily(OttaiRegistry.loadApiBase()) { return "Upload needs the Syai region" }
         if !OttaiCloudClient.isSignedIn { return "Not signed in" }
         return nil
     }

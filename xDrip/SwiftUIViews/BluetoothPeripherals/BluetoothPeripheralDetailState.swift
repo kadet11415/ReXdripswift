@@ -3324,7 +3324,7 @@ private extension BluetoothPeripheralDetailState {
         )
         var accountRows: [BluetoothPeripheralDetailRow] = [
                 row(id: "ottai-region", title: Texts_BluetoothPeripheralsView.region,
-                    detail: OttaiRegion.from(apiBase: OttaiRegistry.loadApiBase()).rawValue,
+                    detail: OttaiRegion.from(apiBase: OttaiRegistry.loadApiBase()).qualifiedDisplayName,
                     showsDisclosure: true, isEnabled: changingAccountAllowed,
                     action: { [weak self] in self?.requestOttaiRegion() }),
                 row(id: "ottai-account", title: Texts_BluetoothPeripheralsView.account, detail: accountDetail,
@@ -3477,19 +3477,43 @@ private extension BluetoothPeripheralDetailState {
 
     // MARK: Ottai row actions
 
+    /// Two-step cloud picker: family first (Ottai / Syai), then the server
+    /// region inside that family. Chained the same way as email → password.
     func requestOttaiRegion() {
         guard ottaiBusyMessage == nil else { return }
-        let regions = OttaiRegion.allCases
+        let families = OttaiFamily.allCases
         let current = OttaiRegion.from(apiBase: OttaiRegistry.loadApiBase())
         let context = ottaiAccountContext
 
         presentSelectionListView(BluetoothPeripheralSelectionList(
             title: Texts_BluetoothPeripheralsView.region,
-            data: regions.map(\.rawValue),
+            data: families.map(\.displayName),
+            selectedRow: families.firstIndex(of: current.family),
+            actionHandler: { [weak self] index in
+                guard let self, self.ottaiBusyMessage == nil, self.ottaiAccountContext == context,
+                      families.indices.contains(index) else { return }
+                // The family screen pops right before this handler fires; wait for
+                // the pop before pushing the region list (same pattern as e-mail).
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    self.requestOttaiServerRegion(family: families[index], context: context)
+                }
+            }
+        ))
+    }
+
+    private func requestOttaiServerRegion(family: OttaiFamily, context: OttaiAccountContext) {
+        guard ottaiBusyMessage == nil, ottaiAccountContext == context else { return }
+        let regions = OttaiRegion.regions(in: family)
+        let current = OttaiRegion.from(apiBase: OttaiRegistry.loadApiBase())
+
+        presentSelectionListView(BluetoothPeripheralSelectionList(
+            title: family.displayName,
+            data: regions.map(\.displayName),
             selectedRow: regions.firstIndex(of: current),
             actionHandler: { [weak self] index in
                 guard let self, self.ottaiBusyMessage == nil, self.ottaiAccountContext == context,
                       regions.indices.contains(index), regions[index] != current else { return }
+                // Any region change invalidates the previous cloud session.
                 OttaiRegistry.clearAccountSession()
                 OttaiRegistry.saveApiBase(regions[index].apiBase)
                 self.refresh()
@@ -3531,7 +3555,7 @@ private extension BluetoothPeripheralDetailState {
         guard let webBase = region.webBase else { return }
 
         presentTextEntryView(BluetoothPeripheralTextEntry(
-            title: String(format: Texts_BluetoothPeripheralsView.signInToRegion, region.rawValue),
+            title: String(format: Texts_BluetoothPeripheralsView.signInToRegion, region.qualifiedDisplayName),
             message: "Enter your account email.",
             keyboardType: .emailAddress,
             textInputAutocapitalization: .never,
@@ -4194,7 +4218,7 @@ private extension BluetoothPeripheralDetailState {
         guard ottaiSetupStep(for: ottai) == .activate else { return }
         let context = ottaiAccountContext
 
-        let syaiOpaque = context.apiBase == OttaiConstants.apiBaseSyai
+        let syaiOpaque = OttaiRegion.isSyaiFamily(context.apiBase)
             && OttaiRegistry.loadMaterials(sensorId: sensorID).authKeys == nil
         let lifetimeDetail = syaiOpaque
             ? "The Syai server defines this sensor's lifetime. This compatibility flow does not request 30 days or verify that duration by read-back."

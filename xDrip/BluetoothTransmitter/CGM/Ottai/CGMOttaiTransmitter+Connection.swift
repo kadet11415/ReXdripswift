@@ -138,7 +138,7 @@ extension CGMOttaiTransmitter {
             trace("sensor activated through the server; waiting for the bind", log: log, category: ConstantsLog.categoryCGMOttai, type: .info)
             startPendingBind()
         case .serverAssistedActivation:
-            guard [OttaiConstants.apiBase, OttaiConstants.apiBaseGlobal, OttaiConstants.apiBaseSyai].contains(OttaiRegistry.loadApiBase()) else {
+            guard OttaiRegion.region(forApiBase: OttaiRegistry.loadApiBase()) != nil else {
                 giveUpServerActivation("This sensor account has no supported authentication and preparation flow.")
                 return
             }

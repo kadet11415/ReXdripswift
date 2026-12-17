@@ -15,15 +15,18 @@ import Security
 
 enum OttaiSyaiClient {
 
-    private static let base = OttaiConstants.apiBaseSyai
+    /// The Syai tenant the registry currently points at: drives the API host
+    /// and the wire identity (packageName/versionName/versionCode/country).
+    private static var tenant: OttaiRegion { OttaiRegion.currentSyaiTenant() }
+    private static var base: String { tenant.apiBase }
     private static let appServerPrefix = "/cgm/security/app/server"
     private static let uploadPath = "/cgm/security/data/collect/collect/glucose/v2"
     private static let signKey = "dy7234hbnrnfh7q89eru8ybfn899"
     private static let loginAesKey = "miH5ngQ7z4NZU3JgZFq87Gg6v1Y7YJm9"
     private static let fallbackAppName = OttaiRegion.syaiFallbackAppName
-    private static let packageName = OttaiRegion.syaiPackageName
-    private static let versionName = OttaiRegion.syaiVersionName
-    private static let versionCode = OttaiRegion.syaiVersionCode
+    private static var packageName: String { tenant.syaiIdentity?.packageName ?? OttaiRegion.syaiPackageName }
+    private static var versionName: String { tenant.syaiIdentity?.versionName ?? OttaiRegion.syaiVersionName }
+    private static var versionCode: String { tenant.syaiIdentity?.versionCode ?? OttaiRegion.syaiVersionCode }
     private static let productModel = "X1"
     private static let timeout: TimeInterval = 30
     private static let loginElsewhere = "AuthFailed_LoginElsewhere"
@@ -324,6 +327,7 @@ enum OttaiSyaiClient {
     // MARK: - secure channel
 
     private struct Channel {
+        let base: String
         let secretId: String
         let deviceId: String
         let gcmKey: SymmetricKey
@@ -338,7 +342,7 @@ enum OttaiSyaiClient {
     /// POST security/exchangeKey: P-256 ECDH, then HKDF-SHA256 gives the GCM and HMAC keys.
     private static func openChannel() -> Channel? {
         guard preparationIsAuthorized() else { return nil }
-        if let c = channel, c.deviceId == deviceId, c.expireTime > nowMs() { return c }
+        if let c = channel, c.base == base, c.deviceId == deviceId, c.expireTime > nowMs() { return c }
         let id = deviceId
         let priv = P256.KeyAgreement.PrivateKey()
         let raw = priv.publicKey.rawRepresentation
@@ -376,7 +380,7 @@ enum OttaiSyaiClient {
             info: Data("\(id)#\(expire)#\(secretId)".utf8),
             outputByteCount: 64
         ).withUnsafeBytes { Data($0) }
-        let c = Channel(secretId: secretId, deviceId: id, gcmKey: SymmetricKey(data: okm.prefix(32)),
+        let c = Channel(base: base, secretId: secretId, deviceId: id, gcmKey: SymmetricKey(data: okm.prefix(32)),
                         hmacKey: SymmetricKey(data: okm.suffix(32)), expireTime: expire)
         channel = c
         seq = 0
@@ -488,7 +492,8 @@ enum OttaiSyaiClient {
 
     private static func baseHeaders(_ req: inout URLRequest, productModel withModel: Bool) {
         let tz = TimeZone.current
-        let region = Locale.current.region?.identifier ?? "US"
+        // Tenant country override (Syai RU/CN tenants) wins over the device locale.
+        let geo = tenant.syaiIdentity?.countryOverride ?? (Locale.current.region?.identifier ?? "US")
         var h: [String: String] = [
             "timestamp": timestamp(),
             "traceId": traceId(),
@@ -500,8 +505,8 @@ enum OttaiSyaiClient {
             "timeZoneName": tz.abbreviation() ?? "UTC",
             "timezone": String(tz.secondsFromGMT()),
             "language": Locale.current.language.languageCode?.identifier ?? "en",
-            "country": region,
-            "region": region,
+            "country": geo,
+            "region": geo,
             "deviceId": deviceId,
             "unit": "mmol_L",
             "deviceModel": OttaiCloudUploader.deviceModel,

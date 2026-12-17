@@ -1,63 +1,148 @@
 //
 //  OttaiRegion.swift
-//  xdrip
+//  xDrip
 //
-//  WS-2: the single source of truth for the Ottai / Syai cloud regions — which
-//  server an account lives on, and the Syai wire identity sent with every
-//  request. This model used to live as a private enum inside the SwiftUI detail
-//  view; it is promoted here so the clients, the registry and the UI share one
-//  definition. Values are byte-identical to the literals they replace
-//  (readability refactor, not a protocol change).
+//  Cloud family + server-region model for the Ottai/Syai transmitter.
+//  Onboarding is two-step: the user first picks a family (Ottai or Syai),
+//  then the server region inside that family.
 //
-//  The donor SyaiKit has a separate concept, SyaiRegion (global/russia/china
-//  Syai tenants); it stays vendored under SyaiKit/ for the ported tests. The
-//  target talks to three product bases (china/global/syai) — that is the model
-//  here. The legacy ru.syai.com base is normalized to api.syai.com by the
-//  registry, so no Russia tenant exists on the wire today.
+//  Syai tenant wire identities for Russia/China are ported from SyaiKit
+//  (MIT, Nightscout Foundation, SyaiRegion.swift). The Syai *global* tenant
+//  keeps the app's own historically pinned identity so existing accounts do
+//  not regress.
 //
 
-import Foundation
+enum OttaiFamily: String, CaseIterable {
+    case ottai
+    case syai
+
+    var displayName: String {
+        switch self {
+        case .ottai: return "Ottai"
+        case .syai: return "Syai"
+        }
+    }
+}
+
+/// Per-tenant wire identity sent in OttaiSyaiClient request headers.
+struct OttaiSyaiWireIdentity: Equatable {
+    let packageName: String
+    let versionName: String
+    let versionCode: String
+    /// Overrides the device locale for the `country`/`region` request headers
+    /// when non-nil (SyaiKit: the RU tenant sends RU, the CN tenant sends CN).
+    let countryOverride: String?
+}
 
 enum OttaiRegion: String, CaseIterable {
-    case china = "China"
-    case global = "Global"
-    case syai = "Syai"
+    case ottaiChina = "ottai-china"
+    case ottaiGlobal = "ottai-global"
+    case syaiGlobal = "syai-global"
+    case syaiRussia = "syai-russia"
+    case syaiChina = "syai-china"
 
-    /// API base for this cloud. The path prefix is not region-specific.
+    var family: OttaiFamily {
+        switch self {
+        case .ottaiChina, .ottaiGlobal: return .ottai
+        case .syaiGlobal, .syaiRussia, .syaiChina: return .syai
+        }
+    }
+
+    /// Picker label for the second onboarding step and the region detail row.
+    var displayName: String {
+        switch self {
+        case .ottaiChina, .syaiChina: return "China"
+        case .ottaiGlobal, .syaiGlobal: return "Global"
+        case .syaiRussia: return "Russia"
+        }
+    }
+
+    /// Unambiguous label when region names collide between families.
+    var qualifiedDisplayName: String {
+        "\(family.displayName) · \(displayName)"
+    }
+
     var apiBase: String {
         switch self {
-        case .china: return OttaiConstants.apiBase
-        case .global: return OttaiConstants.apiBaseGlobal
-        case .syai: return OttaiConstants.apiBaseSyai
+        case .ottaiChina: return OttaiConstants.apiBase
+        case .ottaiGlobal: return OttaiConstants.apiBaseGlobal
+        case .syaiGlobal: return OttaiConstants.apiBaseSyai
+        case .syaiRussia: return OttaiConstants.apiBaseSyaiRussia
+        case .syaiChina: return OttaiConstants.apiBaseSyaiChina
         }
     }
 
-    /// Website API used for email sign-in; China has none (SMS login).
+    /// Web-login base used by the e-mail sign-in flow; nil means SMS/phone
+    /// sign-in instead. All Syai tenants share one web base — the actual login
+    /// goes through the tenant API base via OttaiSyaiClient.
     var webBase: String? {
         switch self {
-        case .china: return nil
-        case .global: return OttaiConstants.webBaseOttai
-        case .syai: return OttaiConstants.webBaseSyai
+        case .ottaiChina: return nil
+        case .ottaiGlobal: return OttaiConstants.webBaseOttai
+        case .syaiGlobal, .syaiRussia, .syaiChina: return OttaiConstants.webBaseSyai
         }
     }
 
-    /// China signs in with a phone number + SMS code.
-    var usesSms: Bool { self == .china }
+    var usesSms: Bool { self == .ottaiChina }
 
-    /// The region an api base belongs to. Unknown bases fall back to Syai —
-    /// the same default the picker used before this model was promoted.
-    static func from(apiBase: String) -> OttaiRegion {
-        OttaiRegion.allCases.first { $0.apiBase == apiBase } ?? .syai
+    /// Wire identity of a Syai-family tenant; nil for the Ottai family.
+    var syaiIdentity: OttaiSyaiWireIdentity? {
+        switch self {
+        case .syaiGlobal:
+            return OttaiSyaiWireIdentity(packageName: OttaiRegion.syaiPackageName,
+                                         versionName: OttaiRegion.syaiVersionName,
+                                         versionCode: OttaiRegion.syaiVersionCode,
+                                         countryOverride: nil)
+        case .syaiRussia:
+            // SyaiKit (MIT, Nightscout Foundation) — SyaiRegion.russia.
+            return OttaiSyaiWireIdentity(packageName: "com.syai.tag.ru",
+                                         versionName: "1.38.0",
+                                         versionCode: "264631",
+                                         countryOverride: "RU")
+        case .syaiChina:
+            // SyaiKit (MIT, Nightscout Foundation) — SyaiRegion.china.
+            return OttaiSyaiWireIdentity(packageName: "com.syai.tag",
+                                         versionName: "1.39.0",
+                                         versionCode: "264831",
+                                         countryOverride: "CN")
+        case .ottaiChina, .ottaiGlobal:
+            return nil
+        }
     }
 
-    // MARK: - Syai wire identity (single source of truth)
+    /// Regions offered inside one family, in picker order.
+    static func regions(in family: OttaiFamily) -> [OttaiRegion] {
+        allCases.filter { $0.family == family }
+    }
 
-    /// App name the Syai tenant expects before a JWT provides `app_name`.
+    /// Exact match; nil for unknown bases.
+    static func region(forApiBase apiBase: String) -> OttaiRegion? {
+        allCases.first { $0.apiBase == apiBase }
+    }
+
+    /// Display mapping with a fallback: unknown bases are treated as the Syai
+    /// family (same semantics as the old `.syai` fallback).
+    static func from(apiBase: String) -> OttaiRegion {
+        region(forApiBase: apiBase) ?? .syaiGlobal
+    }
+
+    /// True when the stored base belongs to the Syai family (any tenant).
+    static func isSyaiFamily(_ apiBase: String?) -> Bool {
+        guard let apiBase else { return false }
+        return region(forApiBase: apiBase)?.family == .syai
+    }
+
+    /// The Syai tenant the registry currently points at. Falls back to the
+    /// global tenant when the stored base is an Ottai base or unknown.
+    static func currentSyaiTenant() -> OttaiRegion {
+        let region = from(apiBase: OttaiRegistry.loadApiBase())
+        return region.family == .syai ? region : .syaiGlobal
+    }
+
+    // MARK: Syai global wire identity (historically pinned by the app).
+
     static let syaiFallbackAppName = "Syai Tag"
-    /// Bundle id the Syai tenant expects.
     static let syaiPackageName = "com.syai.tag"
-    /// App version string reported to api.syai.com.
     static let syaiVersionName = "1.35.0"
-    /// Build number reported to api.syai.com.
     static let syaiVersionCode = "263931"
 }
