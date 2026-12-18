@@ -175,8 +175,13 @@ struct BluetoothPeripheralDetailView: View {
             }
         }
         .sheet(item: $state.ottaiShareItem) { item in
-            OttaiMaterialsShareSheet(url: item.url) { completed, error in
+            MaterialsShareSheet(url: item.url) { completed, error in
                 state.finishSharingOttaiMaterials(completed: completed, url: item.url)
+            }
+        }
+        .sheet(item: $state.aidexShareItem) { item in
+            MaterialsShareSheet(url: item.url) { completed, error in
+                state.finishSharingAidexMaterial(completed: completed, url: item.url)
             }
         }
         .fileImporter(
@@ -185,6 +190,13 @@ struct BluetoothPeripheralDetailView: View {
             allowsMultipleSelection: false
         ) { result in
             state.ottaiImportFinished(result)
+        }
+        .fileImporter(
+            isPresented: $state.aidexImportPresented,
+            allowedContentTypes: [.json, .plainText],
+            allowsMultipleSelection: false
+        ) { result in
+            state.aidexImportFinished(result)
         }
         .frame(maxWidth: UIDevice.current.userInterfaceIdiom == .pad ? 780 : .infinity)
         .frame(maxWidth: .infinity)
@@ -600,8 +612,8 @@ private struct BluetoothPeripheralDetailRowView: View {
     }
 }
 
-/// Standard iOS share sheet for the exported Ottai materials file.
-private struct OttaiMaterialsShareSheet: UIViewControllerRepresentable {
+/// Standard iOS share sheet for an exported materials file (Ottai or AiDEX).
+private struct MaterialsShareSheet: UIViewControllerRepresentable {
     let url: URL
     let completion: (Bool, Error?) -> Void
 

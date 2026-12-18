@@ -714,6 +714,7 @@ extension CGMOttaiTransmitter {
 
     /// File-local protocol seams. Tests supply a transport only; all advancement,
     /// persistence and reply handling still runs through the production methods.
+    #if DEBUG
     func configureLifetimeTest(sessionKeyHex: String, account: OttaiAccountContext) {
         workQueue.sync {
             lifetimeTestContext = true
@@ -725,6 +726,7 @@ extension CGMOttaiTransmitter {
             authStep = .done
         }
     }
+    #endif
 
     func beginLifetimeTest(activation: Bool, targetMs: Int64 = OttaiConstants.extendedLifetimeMs) {
         workQueue.sync {
@@ -847,6 +849,7 @@ extension CGMOttaiTransmitter {
         }
     }
 
+    #if DEBUG
     func streamingTestSnapshot() -> StreamingTestSnapshot {
         workQueue.sync {
             StreamingTestSnapshot(lastLiveNotifyAtMs: lastLiveNotifyAtMs, lastLiveFrameAtMs: lastLiveFrameAtMs,
@@ -854,6 +857,7 @@ extension CGMOttaiTransmitter {
                 confirmedActiveTimeMs: materials.activeTimeMs, learnedRecordSize: learnedRecordSize)
         }
     }
+    #endif
 
     func pollStreamingTest() {
         workQueue.sync { livePollFired() }

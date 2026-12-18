@@ -40,9 +40,13 @@ final class BluetoothPeripheralDetailState: NSObject, ObservableObject {
     /// Discovered Aidex sensors awaiting user selection — set by aidexDidFinishScanning.
     @Published var discoveredAidexDevices: [DiscoveredAidexSensor]? = nil
     /// The Ottai materials file to share after export (standard iOS share sheet).
-    @Published var ottaiShareItem: OttaiMaterialsShareItem?
+    @Published var ottaiShareItem: MaterialsShareItem?
     /// Presents the file importer for the Ottai materials JSON (import).
     @Published var ottaiImportPresented = false
+    /// The AiDEX pairing material file to share after export (standard iOS share sheet).
+    @Published var aidexShareItem: MaterialsShareItem?
+    /// Presents the file importer for the AiDEX pairing material JSON (import).
+    @Published var aidexImportPresented = false
     /// WS-6 (в): presents the applicator QR scanner (Ottai only; always active, even during scanning).
     @Published var showApplicatorScanner = false
 
@@ -2272,8 +2276,8 @@ struct BluetoothPeripheralDetailAlert: Identifiable {
     }
 }
 
-/// The Ottai materials file presented in the export share sheet.
-struct OttaiMaterialsShareItem: Identifiable {
+/// A materials file presented in the export share sheet (Ottai and AiDEX).
+struct MaterialsShareItem: Identifiable {
     let url: URL
     var id: URL { url }
 }
@@ -3154,6 +3158,26 @@ private extension BluetoothPeripheralDetailState {
                     secondaryButtonTitle: Texts_Common.Cancel
                 )
             }
+        ))
+
+        // Pairing material export — only when this sensor's material is stored locally
+        let aidexSerial = AidexProvisioningStore.normalizeSerial(bluetoothPeripheral.blePeripheral.name ?? "")
+        if let aidexSerial, AidexProvisioningStore.shared.loadSaved(aidexSerial) != nil {
+            actionRows.append(row(
+                id: "aidex-export-material",
+                title: Texts_BluetoothPeripheralsView.exportMaterials,
+                detail: "A portable file with the sensor's pairing keys; another device can import it without a server",
+                detailLineLimit: 3, showsDisclosure: true,
+                action: { [weak self] in self?.requestAidexExportMaterial() }
+            ))
+        }
+        // Pairing material import — the file carries its own serial, so always available
+        actionRows.append(row(
+            id: "aidex-import-material",
+            title: Texts_BluetoothPeripheralsView.importMaterials,
+            detail: "Choose a pairing material file exported from another device; no server or login is needed here",
+            detailLineLimit: 3, showsDisclosure: true,
+            action: { [weak self] in self?.requestAidexImportMaterial() }
         ))
 
         var sections: [BluetoothPeripheralDetailSection] = []
@@ -5160,7 +5184,7 @@ extension BluetoothPeripheralDetailState {
             showInfo(title: Texts_BluetoothPeripheralsView.exportFailed, message: String(format: Texts_BluetoothPeripheralsView.exportFailedMsg, error.localizedDescription))
             return
         }
-        ottaiShareItem = OttaiMaterialsShareItem(url: url)
+        ottaiShareItem = MaterialsShareItem(url: url)
     }
 
     func finishSharingOttaiMaterials(completed: Bool, url: URL) {
@@ -5197,6 +5221,65 @@ extension BluetoothPeripheralDetailState {
             coreDataManager.saveChanges()
         }
         showInfo(title: Texts_BluetoothPeripheralsView.materialsImported, message: String(format: Texts_BluetoothPeripheralsView.materialsImportedMsg, importedId))
+        refresh()
+    }
+}
+
+// MARK: - Aidex pairing material import/export (offline, JugglucoNG mirror)
+
+extension BluetoothPeripheralDetailState {
+
+    func requestAidexExportMaterial() {
+        let serial = AidexProvisioningStore.normalizeSerial(bluetoothPeripheral?.blePeripheral.name ?? "")
+        guard let serial, let material = AidexProvisioningStore.shared.loadSaved(serial) else {
+            showInfo(title: Texts_BluetoothPeripheralsView.nothingToExport, message: Texts_BluetoothPeripheralsView.nothingToExportMsg2)
+            return
+        }
+        guard let json = AidexProvisioningStore.encodeExport(serial, secret: material.secret, iv: material.iv),
+              let data = json.data(using: .utf8) else {
+            showInfo(title: Texts_BluetoothPeripheralsView.exportFailed, message: Texts_BluetoothPeripheralsView.nothingToExportMsg2)
+            return
+        }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("aidex-\(serial).json")
+        do {
+            try data.write(to: url)
+        } catch {
+            showInfo(title: Texts_BluetoothPeripheralsView.exportFailed, message: String(format: Texts_BluetoothPeripheralsView.exportFailedMsg, error.localizedDescription))
+            return
+        }
+        aidexShareItem = MaterialsShareItem(url: url)
+    }
+
+    func finishSharingAidexMaterial(completed: Bool, url: URL) {
+        aidexShareItem = nil
+        guard completed else {
+            try? FileManager.default.removeItem(at: url)
+            return
+        }
+        // Keep the file for re-sharing; the next export overwrites it.
+    }
+
+    func requestAidexImportMaterial() {
+        aidexImportPresented = true
+    }
+
+    func aidexImportFinished(_ result: Result<[URL], Error>) {
+        guard case .success(let urls) = result, let url = urls.first else { return }
+        let json: String
+        do {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            json = try String(contentsOf: url, encoding: .utf8)
+        } catch {
+            showInfo(title: Texts_BluetoothPeripheralsView.importFailed, message: String(format: Texts_BluetoothPeripheralsView.importFailedMsg, error.localizedDescription))
+            return
+        }
+        guard let imported = AidexProvisioningStore.decodeExport(json) else {
+            showInfo(title: Texts_BluetoothPeripheralsView.importFailed, message: Texts_BluetoothPeripheralsView.aidexImportFailedMsg2)
+            return
+        }
+        AidexProvisioningStore.shared.saveAndInstall(imported.serial, secret: imported.secret, iv: imported.iv)
+        showInfo(title: Texts_BluetoothPeripheralsView.materialsImported, message: String(format: Texts_BluetoothPeripheralsView.materialsImportedMsg, imported.serial))
         refresh()
     }
 }

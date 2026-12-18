@@ -154,6 +154,7 @@ class Texts_BluetoothPeripheralsView {
     static let exportFailedMsg = NSLocalizedString("exportFailedMsg", tableName: filename, bundle: Bundle.main, value: "The file could not be written: %@", comment: "")
     static let importFailedMsg = NSLocalizedString("importFailedMsg", tableName: filename, bundle: Bundle.main, value: "The file could not be read: %@", comment: "")
     static let importFailedMsg2 = NSLocalizedString("importFailedMsg2", tableName: filename, bundle: Bundle.main, value: "The file is not a valid Ottai materials document. Export one from the device that has the sensor's keys.", comment: "")
+    static let aidexImportFailedMsg2 = NSLocalizedString("aidexImportFailedMsg2", tableName: filename, bundle: Bundle.main, value: "The file is not a valid AiDEX pairing material document. Export one from the device that has the sensor's pairing keys.", comment: "")
     static let materialsImportedMsg = NSLocalizedString("materialsImportedMsg", tableName: filename, bundle: Bundle.main, value: "Sensor %@ now has local keys on this phone. Continue with the connect step; no server or login is needed.", comment: "")
     static let sensorAlreadyBound = NSLocalizedString("sensorAlreadyBound", tableName: filename, bundle: Bundle.main, value: "Sensor already bound", comment: "")
     static let sensorHasEnded = NSLocalizedString("sensorHasEnded", tableName: filename, bundle: Bundle.main, value: "Sensor has ended", comment: "")
