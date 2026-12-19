@@ -169,5 +169,13 @@
 	</array>
 	<key>view controller-based status bar</key>
 	<false/>
+	<key>BC_AIDEX_BEARER_TOKEN</key>
+	<string>$(BC_AIDEX_BEARER_TOKEN)</string>
+	<key>BC_AIDEX_ENVELOPE_AES_BASE64</key>
+	<string>$(BC_AIDEX_ENVELOPE_AES_BASE64)</string>
+	<key>BC_AIDEX_SIGNING_KEY_PKCS8_BASE64</key>
+	<string>$(BC_AIDEX_SIGNING_KEY_PKCS8_BASE64)</string>
+	<key>BC_AIDEX_SERVER_PUBLIC_DER_BASE64</key>
+	<string>$(BC_AIDEX_SERVER_PUBLIC_DER_BASE64)</string>
 </dict>
 </plist>

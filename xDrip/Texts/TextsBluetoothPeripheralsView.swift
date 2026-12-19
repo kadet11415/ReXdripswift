@@ -155,6 +155,28 @@ class Texts_BluetoothPeripheralsView {
     static let importFailedMsg = NSLocalizedString("importFailedMsg", tableName: filename, bundle: Bundle.main, value: "The file could not be read: %@", comment: "")
     static let importFailedMsg2 = NSLocalizedString("importFailedMsg2", tableName: filename, bundle: Bundle.main, value: "The file is not a valid Ottai materials document. Export one from the device that has the sensor's keys.", comment: "")
     static let aidexImportFailedMsg2 = NSLocalizedString("aidexImportFailedMsg2", tableName: filename, bundle: Bundle.main, value: "The file is not a valid AiDEX pairing material document. Export one from the device that has the sensor's pairing keys.", comment: "")
+
+    // MARK: - AiDEX CN cloud (provisioned keys for F-series)
+
+    static let cnSignIn = NSLocalizedString("cnSignIn", tableName: filename, bundle: Bundle.main, value: "Sign in to CN cloud", comment: "")
+    static let cnSignInDetail = NSLocalizedString("cnSignInDetail", tableName: filename, bundle: Bundle.main, value: "Fetch provisioned pairing keys from the AiDEX CN cloud (china.pancares.com); F-series sensors may need them", comment: "")
+    static let cnSignOutDetail = NSLocalizedString("cnSignOutDetail", tableName: filename, bundle: Bundle.main, value: "Sign out of the CN cloud. Stored pairing material and pair keys stay on this phone.", comment: "")
+    static let sendCode = NSLocalizedString("sendCode", tableName: filename, bundle: Bundle.main, value: "Send code", comment: "")
+    static let cnPhoneMsg = NSLocalizedString("cnPhoneMsg", tableName: filename, bundle: Bundle.main, value: "Phone number of your AiDEX CN cloud account (mainland China, +86). We will send a sign-in code by SMS.", comment: "")
+    static let cnCodeMsg = NSLocalizedString("cnCodeMsg", tableName: filename, bundle: Bundle.main, value: "Enter the code sent to %@.", comment: "")
+    static let codePlaceholder = NSLocalizedString("codePlaceholder", tableName: filename, bundle: Bundle.main, value: "Code", comment: "")
+    static let cnSignedIn = NSLocalizedString("cnSignedIn", tableName: filename, bundle: Bundle.main, value: "Signed in to CN cloud", comment: "")
+    static let cnSignedInMsg = NSLocalizedString("cnSignedInMsg", tableName: filename, bundle: Bundle.main, value: "Provisioned pairing keys can now be fetched from the CN cloud for F-series sensors.", comment: "")
+    static let cnSignedOutMsg = NSLocalizedString("cnSignedOutMsg", tableName: filename, bundle: Bundle.main, value: "You will no longer fetch provisioned keys from the CN cloud automatically.", comment: "")
+    static let cnPhoneInvalid = NSLocalizedString("cnPhoneInvalid", tableName: filename, bundle: Bundle.main, value: "Enter a valid mainland China phone number", comment: "")
+
+    // MARK: - AiDEX BloodControl API (provisioned keys for F-series)
+
+    static let bloodControlRequest = NSLocalizedString("bloodControlRequest", tableName: filename, bundle: Bundle.main, value: "Request keys from BloodControl", comment: "")
+    static let bloodControlRequestDetail = NSLocalizedString("bloodControlRequestDetail", tableName: filename, bundle: Bundle.main, value: "Ask the BloodControl API (Russian key service) for this sensor's provisioned pairing keys. The sensor must be on its list; Russian locale only.", comment: "")
+    static let bloodControlKeysReceived = NSLocalizedString("bloodControlKeysReceived", tableName: filename, bundle: Bundle.main, value: "BloodControl keys received", comment: "")
+    static let bloodControlKeysReceivedMsg = NSLocalizedString("bloodControlKeysReceivedMsg", tableName: filename, bundle: Bundle.main, value: "Sensor %@ now has provisioned pairing keys from BloodControl, saved on this phone.", comment: "")
+    static let bloodControlRequestFailed = NSLocalizedString("bloodControlRequestFailed", tableName: filename, bundle: Bundle.main, value: "BloodControl request", comment: "")
     static let materialsImportedMsg = NSLocalizedString("materialsImportedMsg", tableName: filename, bundle: Bundle.main, value: "Sensor %@ now has local keys on this phone. Continue with the connect step; no server or login is needed.", comment: "")
     static let sensorAlreadyBound = NSLocalizedString("sensorAlreadyBound", tableName: filename, bundle: Bundle.main, value: "Sensor already bound", comment: "")
     static let sensorHasEnded = NSLocalizedString("sensorHasEnded", tableName: filename, bundle: Bundle.main, value: "Sensor has ended", comment: "")

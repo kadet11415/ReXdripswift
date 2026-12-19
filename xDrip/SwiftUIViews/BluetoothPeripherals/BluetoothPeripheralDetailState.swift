@@ -3180,6 +3180,42 @@ private extension BluetoothPeripheralDetailState {
             action: { [weak self] in self?.requestAidexImportMaterial() }
         ))
 
+        // BloodControl API (RU-сервис ключей): явный запрос ключей сенсора.
+        // Ответ сервера показывается понятным текстом (успех/ошибка — alert).
+        if AidexProvisioningStore.normalizeSerial(bluetoothPeripheral.blePeripheral.name ?? "") != nil {
+            actionRows.append(row(
+                id: "aidex-bc-request",
+                title: Texts_BluetoothPeripheralsView.bloodControlRequest,
+                detail: Texts_BluetoothPeripheralsView.bloodControlRequestDetail,
+                detailLineLimit: 3, showsDisclosure: true,
+                action: { [weak self] in self?.requestBloodControlKeys() }
+            ))
+        }
+
+        // CN cloud (getSnConfig): session state
+        if AidexProvisioningStore.shared.hasSession() {
+            actionRows.append(row(
+                id: "aidex-cn-account",
+                title: Texts_BluetoothPeripheralsView.account,
+                detail: AidexProvisioningStore.shared.accountLabel()
+            ))
+            actionRows.append(row(
+                id: "aidex-cn-sign-out",
+                title: Texts_BluetoothPeripheralsView.signOut,
+                detail: Texts_BluetoothPeripheralsView.cnSignOutDetail,
+                detailLineLimit: 3, showsDisclosure: true,
+                action: { [weak self] in self?.requestCnSignOut() }
+            ))
+        } else {
+            actionRows.append(row(
+                id: "aidex-cn-sign-in",
+                title: Texts_BluetoothPeripheralsView.cnSignIn,
+                detail: Texts_BluetoothPeripheralsView.cnSignInDetail,
+                detailLineLimit: 3, showsDisclosure: true,
+                action: { [weak self] in self?.requestCnSignIn() }
+            ))
+        }
+
         var sections: [BluetoothPeripheralDetailSection] = []
 
         if !infoRows.isEmpty {
@@ -5281,5 +5317,127 @@ extension BluetoothPeripheralDetailState {
         AidexProvisioningStore.shared.saveAndInstall(imported.serial, secret: imported.secret, iv: imported.iv)
         showInfo(title: Texts_BluetoothPeripheralsView.materialsImported, message: String(format: Texts_BluetoothPeripheralsView.materialsImportedMsg, imported.serial))
         refresh()
+    }
+}
+
+// MARK: - AiDEX CN cloud sign-in (provisioned keys for F-series)
+
+extension BluetoothPeripheralDetailState {
+
+    /// Вход в CN-облак: номер телефона → SMS-код → сессия (token + label).
+    /// Сессия включает автоматический getSnConfig для F-серии без материала.
+    func requestCnSignIn() {
+        presentTextEntry(BluetoothPeripheralTextEntry(
+            title: Texts_BluetoothPeripheralsView.cnSignIn,
+            message: Texts_BluetoothPeripheralsView.cnPhoneMsg,
+            keyboardType: .phonePad,
+            textInputAutocapitalization: .never,
+            text: nil,
+            placeholder: "+86…",
+            actionTitle: Texts_BluetoothPeripheralsView.sendCode,
+            cancelTitle: Texts_Common.Cancel,
+            actionHandler: { [weak self] phone in self?.sendCnLoginCode(phone) },
+            actionIsEnabled: nil,
+            inputValidator: { phone in
+                AiDexCnCloudClient.normalizeCnPhone(raw: phone) == nil
+                    ? Texts_BluetoothPeripheralsView.cnPhoneInvalid
+                    : nil
+            }
+        ))
+    }
+
+    func requestCnSignOut() {
+        AidexProvisioningStore.shared.clearSession()
+        showInfo(title: Texts_BluetoothPeripheralsView.signOut, message: Texts_BluetoothPeripheralsView.cnSignedOutMsg)
+        refresh()
+    }
+
+    /// SMS-код логина. Успех requestLoginCode — `error.isEmpty` (value=nil),
+    /// поэтому isSuccess здесь не показатель.
+    private func sendCnLoginCode(_ phone: String) {
+        AiDexCnCloudClient().requestLoginCode(phone: phone) { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                guard result.error.isEmpty else {
+                    self.pendingAlert = BluetoothPeripheralDetailAlert(
+                        title: Texts_BluetoothPeripheralsView.signInFailed,
+                        message: result.error,
+                        primaryButtonTitle: "OK"
+                    )
+                    return
+                }
+                self.presentCnCodeEntry(phone)
+            }
+        }
+    }
+
+    private func presentCnCodeEntry(_ phone: String) {
+        presentTextEntry(BluetoothPeripheralTextEntry(
+            title: Texts_BluetoothPeripheralsView.cnSignIn,
+            message: String(format: Texts_BluetoothPeripheralsView.cnCodeMsg, "+86" + phone),
+            keyboardType: .numberPad,
+            textInputAutocapitalization: .never,
+            text: nil,
+            placeholder: Texts_BluetoothPeripheralsView.codePlaceholder,
+            actionTitle: Texts_BluetoothPeripheralsView.signIn,
+            cancelTitle: Texts_Common.Cancel,
+            actionHandler: { [weak self] code in self?.submitCnLogin(phone: phone, code: code) },
+            actionIsEnabled: nil,
+            inputValidator: nil
+        ))
+    }
+
+    private func submitCnLogin(phone: String, code: String) {
+        AiDexCnCloudClient().loginWithCode(phone: phone, code: code) { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                guard let token = result.value?["token"] as? String, !token.isEmpty else {
+                    self.pendingAlert = BluetoothPeripheralDetailAlert(
+                        title: Texts_BluetoothPeripheralsView.signInFailed,
+                        message: result.error,
+                        primaryButtonTitle: "OK"
+                    )
+                    return
+                }
+                AidexProvisioningStore.shared.saveSession(accountLabel: "+86" + phone, token: token)
+                self.showInfo(title: Texts_BluetoothPeripheralsView.cnSignedIn, message: Texts_BluetoothPeripheralsView.cnSignedInMsg)
+                self.refresh()
+            }
+        }
+    }
+}
+
+// MARK: - AiDEX BloodControl API (provisioned keys for F-series)
+
+extension BluetoothPeripheralDetailState {
+
+    /// Явный запрос ключей сенсора из BloodControl API (RU-сервис).
+    /// `reuseSaved: false` — явный запрос должен получить явный ответ
+    /// сервера, а не «материал уже сохранён». Ответ сервера (успех или
+    /// ошибка провайдера — понятным текстом) показывается alert'ом.
+    /// Completion фасада уже на main queue.
+    func requestBloodControlKeys() {
+        guard let bluetoothPeripheral,
+              let serial = AidexProvisioningStore.normalizeSerial(bluetoothPeripheral.blePeripheral.name ?? "") else {
+            showInfo(title: Texts_BluetoothPeripheralsView.bloodControlRequest,
+                     message: Texts_BluetoothPeripheralsView.bloodControlRequestDetail)
+            return
+        }
+        BloodControlAidex.shared.requestAndInstall(serial: serial, reuseSaved: false) { [weak self] result in
+            guard let self else { return }
+            if result.keys != nil {
+                self.showInfo(
+                    title: Texts_BluetoothPeripheralsView.bloodControlKeysReceived,
+                    message: String(format: Texts_BluetoothPeripheralsView.bloodControlKeysReceivedMsg, serial)
+                )
+                self.refresh()
+            } else {
+                self.pendingAlert = BluetoothPeripheralDetailAlert(
+                    title: Texts_BluetoothPeripheralsView.bloodControlRequestFailed,
+                    message: result.error,
+                    primaryButtonTitle: "OK"
+                )
+            }
+        }
     }
 }

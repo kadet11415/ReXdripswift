@@ -1,4 +1,5 @@
 import XCTest
+import CryptoKit
 @testable import xdrip
 
 final class AidexProtocolTests: XCTestCase {
@@ -72,4 +73,118 @@ final class AidexProtocolTests: XCTestCase {
         if case .data = type { return true }
         return false
     }
+
+    // MARK: - AiDexSerialIdentity (порт JugglucoNG)
+
+    func testSerialIdentityCoversWholeFamily() {
+        // Канонические generation/family-имена → X- namespace
+        XCTAssertEqual(AiDexSerialIdentity.canonicalFromAdvertisement("AiDEX X-2222267V4E"), "X-2222267V4E")
+        XCTAssertEqual(AiDexSerialIdentity.canonicalFromAdvertisement("Aidex F-22222KWPGG"), "X-22222KWPGG")
+        XCTAssertEqual(AiDexSerialIdentity.canonicalFromAdvertisement("Linx X-2222267V4E"), "X-2222267V4E")
+        XCTAssertEqual(AiDexSerialIdentity.canonicalFromAdvertisement("Lumiflex F-22222KWPGG"), "X-22222KWPGG")
+        // Склеенные и семейные формы (старый stripPrefix их не покрыл бы)
+        XCTAssertEqual(AiDexSerialIdentity.canonicalFromAdvertisement("IndiaX-22222E7T6K"), "X-22222E7T6K")
+        XCTAssertEqual(AiDexSerialIdentity.canonicalFromAdvertisement("VitaTok-22222DA48D"), "X-22222DA48D")
+        XCTAssertEqual(AiDexSerialIdentity.canonicalFromAdvertisement("Vista-22222ABCDEF"), "X-22222ABCDEF")
+        XCTAssertEqual(AiDexSerialIdentity.canonicalFromAdvertisement("Lumi-2222258CUW"), "X-2222258CUW")
+        // bare-11 fallback
+        XCTAssertEqual(AiDexSerialIdentity.canonicalFromAdvertisement("2222267V4EX"), "X-2222267V4EX")
+        // MAC fallback
+        XCTAssertEqual(AiDexSerialIdentity.fallbackCanonicalFromAddress("AA:BB:CC:DD:EE:FF"), "X-AABBCCDDEEFF")
+        XCTAssertNil(AiDexSerialIdentity.canonicalFromAdvertisement("garbage!!"))
+    }
+
+    func testSerialIdentityBareSerialAndProductBrand() {
+        XCTAssertEqual(AiDexSerialIdentity.bareSerial("AiDEX X-2222267V4E"), "2222267V4E")
+        XCTAssertEqual(AiDexSerialIdentity.bareSerial("Aidex F-22222KWPGG"), "22222KWPGG")
+        XCTAssertEqual(AiDexSerialIdentity.bareSerial("IndiaX-22222E7T6K"), "22222E7T6K")
+        XCTAssertEqual(AiDexSerialIdentity.bareSerial("VitaTok-22222DA48D"), "22222DA48D")
+        XCTAssertEqual(AiDexSerialIdentity.productBrandFromAdvertisement("Lumi-2222258CUW"), "LUMI")
+        XCTAssertEqual(AiDexSerialIdentity.productBrandFromAdvertisement("Lumiflex X-2222267V4E"), "LUMI")
+        // Бейдж бренда — только LUMI; AIDEX/LINX/INDIA — семейные слова, не бренды (1:1 Kotlin).
+        XCTAssertNil(AiDexSerialIdentity.productBrandFromAdvertisement("IndiaX-22222E7T6K"))
+        XCTAssertNil(AiDexSerialIdentity.productBrandFromAdvertisement("AiDEX X-2222267V4E"))
+    }
+
+    /// «Пользователи не потеряют работающие сенсоры»: для всех имён, которые
+    /// поддерживал старый SerialCrypto.stripPrefix, новый bareSerial обязан
+    /// давать тот же bare — иначе vault-ключи сменились бы и существующие
+    /// pair-креденциалы стали бы недостижимы.
+    func testSerialIdentityParityWithLegacyStripPrefix() {
+        let names = [
+            "AiDEX X-2222267V4E", "AIDEX X-2222267V4E", "AiDex X-2222267V4E",
+            "Linx X-2222267V4E", "Lumiflex X-2222267V4E",
+            "AiDEX F-22222KWPGG", "AIDEX F-22222KWPGG", "AiDex F-22222KWPGG",
+            "Linx F-22222KWPGG", "Lumiflex F-22222KWPGG",
+            "Lumi-2222258CUW", "LUMI-2222258CUW",
+            "X-2222267V4E", "F-22222KWPGG",
+        ]
+        for name in names {
+            let legacy = SerialCrypto.stripPrefix(name)
+                .trimmingCharacters(in: .whitespaces).uppercased()
+            XCTAssertEqual(
+                AiDexSerialIdentity.bareSerial(name), legacy,
+                "bareSerial diverged from legacy stripPrefix for \(name)"
+            )
+        }
+    }
+
+    func testProvisioningStoreNormalizeSerialCoversFamilyPrefixes() {
+        XCTAssertEqual(AidexProvisioningStore.normalizeSerial("AiDEX X-2222267V4E"), "2222267V4E")
+        XCTAssertEqual(AidexProvisioningStore.normalizeSerial("IndiaX-22222E7T6K"), "22222E7T6K")
+        XCTAssertEqual(AidexProvisioningStore.normalizeSerial("VitaTok-22222DA48D"), "22222DA48D")
+        XCTAssertNil(AidexProvisioningStore.normalizeSerial("garbage!!"))
+    }
+
+    // MARK: - AiDexSetupKeyGate
+
+    func testSetupKeyGateRequiresKeysForFSeriesOnly() {
+        // Уникальные bare — гейт персистит F-наблюдения в UserDefaults-suite
+        XCTAssertTrue(AiDexSetupKeyGate.requiresKeys(serial: "22222TESTF001", advertisedName: "Aidex F-22222TESTF001"))
+        XCTAssertFalse(AiDexSetupKeyGate.requiresKeys(serial: "22222TESTX001", advertisedName: "AiDEX X-22222TESTX001"))
+        // F-наблюдение персистентно: ключи нужны и без имени на этом запуске
+        XCTAssertTrue(AiDexSetupKeyGate.requiresKeys(serial: "22222TESTF001", advertisedName: ""))
+        // X-серия без ключей подключается сразу
+        XCTAssertTrue(AiDexSetupKeyGate.mayConnect(serial: "22222TESTX001", advertisedName: "AiDEX X-22222TESTX001"))
+    }
+
+    // MARK: - Vault legacy-миграция
+
+    func testVaultMigratesLegacyKeyedPairCredential() {
+        let primary = InMemoryPairKeyStore()
+        let recovery = InMemoryPairKeyStore()
+        let vault = AiDexPairKeyVault(primary: primary, recovery: recovery)
+
+        // Запись, сделанная СТАРЫМ приложением: sensor=VISTA-22222ABCDEF
+        // (старый stripPrefix неcoverил семейные имена без «X-» и возвращал
+        // имя как есть), checksum по этому полю, ключ pairKey_v1_VISTA-….
+        let pairKey = Data((0..<16).map { UInt8(($0 * 17) & 0xFF) })
+        let keyHex = pairKey.map { String(format: "%02X", $0) }.joined()
+        let legacySensor = "VISTA-22222ABCDEF"
+        let checksum = Data(SHA256.hash(data: Data(
+            "JUGGLUCONG_AIDEX_PAIR_KEY\n1\n\(legacySensor)\n\(keyHex)".utf8
+        ))).map { String(format: "%02x", $0) }.joined()
+        let legacyPayload = """
+        JUGGLUCONG_AIDEX_PAIR_KEY
+        version=1
+        sensor=\(legacySensor)
+        pair_key=\(keyHex)
+        sha256=\(checksum)
+        """
+        primary.write("pairKey_v1_VISTA-22222ABCDEF", legacyPayload)
+
+        // Новая канонизация: «Vista-22222ABCDEF» → «22222ABCDEF»; vault обязан
+        // найти legacy-запись и мигрировать её под новый ключ.
+        XCTAssertEqual(vault.load("Vista-22222ABCDEF"), pairKey)
+        XCTAssertNotNil(primary.read("pairKey_v1_22222ABCDEF"))
+        // Повторное чтение — уже по новому ключу
+        XCTAssertEqual(vault.load("Vista-22222ABCDEF"), pairKey)
+    }
+}
+
+private final class InMemoryPairKeyStore: AiDexPairKeyVault.PairKeyStore {
+    var items: [String: String] = [:]
+    func read(_ account: String) -> String? { items[account] }
+    func write(_ account: String, _ payload: String) -> Bool { items[account] = payload; return true }
+    func remove(_ account: String) -> Bool { items.removeValue(forKey: account); return true }
 }

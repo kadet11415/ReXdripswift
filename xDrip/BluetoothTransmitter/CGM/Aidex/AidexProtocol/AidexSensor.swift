@@ -309,7 +309,7 @@ public final class AidexSensor: NSObject, ObservableObject {
     public init(config: AidexSensorConfig) {
         self.config = config
         self.serial = config.deviceName
-        let bare = SerialCrypto.stripPrefix(config.deviceName)
+        let bare = AiDexSerialIdentity.bareSerial(config.deviceName)
         self.keyExchange = AidexKeyExchange(bareSerial: bare)
         super.init()
         centralManager = CBCentralManager(delegate: self, queue: bleQueue)
@@ -820,6 +820,9 @@ public final class AidexSensor: NSObject, ObservableObject {
 
     /// FRESH_PAIR: provisioned-материал CN-облака (если есть) → challenge в F001.
     /// (Kotlin `startFreshPairKeyExchange` + `maybeUseProvisionedPairingMaterial`.)
+    /// F-серия без сохранённого материала: сначала fetch ключей из CN-облака
+    /// (getSnConfig), затем F001 с полученным материалом; при неудаче fetch —
+    /// SN-деривация (best effort, как до подключения CN-облака).
     private func startFreshPairKeyExchange() {
         guard let f001 else {
             print("[AidexSensor] startFreshPairKeyExchange: f001 is NIL — aborting")
@@ -836,17 +839,92 @@ public final class AidexSensor: NSObject, ObservableObject {
         if let material = AidexProvisioningStore.shared.loadSaved(bareSerial) {
             keyExchange.applyProvisionedMaterial(material)
             print("[AidexSensor] Using provisioned AIDEX pairing material")
+            writeFreshPairChallenge(f001)
         } else if keyExchange.usesProvisionedPairingMaterial {
             // Материал удалён из store с прошлой связи — как в Kotlin:
             // «Provisioned material cleared; using serial derivation».
             keyExchange.restoreSerialDerivation()
             print("[AidexSensor] Provisioned material cleared — using serial derivation")
+            writeFreshPairChallenge(f001)
+        } else if AiDexSetupKeyGate.requiresKeys(serial: serial, advertisedName: peripheral?.name ?? config.deviceName) {
+            // F-серия без материала: BloodControl (анонимный, RU-сборка) →
+            // CN-облак (нужна сессия) → SN-деривация (best effort).
+            if BloodControlAidex.shared.available {
+                fetchBloodControlKeysThenWriteChallenge(f001)
+            } else if AidexProvisioningStore.shared.hasSession() {
+                fetchCnProvisionedKeysThenWriteChallenge(f001)
+            } else {
+                writeFreshPairChallenge(f001)
+            }
+        } else {
+            writeFreshPairChallenge(f001)
         }
+    }
+
+    private func writeFreshPairChallenge(_ f001: CBCharacteristic) {
         let challenge = keyExchange.challenge
         print("[AidexSensor] startKeyExchange: writing challenge \(challenge.count) bytes provisioned=\(keyExchange.usesProvisionedPairingMaterial)")
         peripheral?.writeValue(challenge, for: f001, type: .withResponse)
         challengeWritten = true
         keyExchangeWatchdogStart()
+    }
+
+    /// CN-облак (getSnConfig) для F-серии без материала: fetch → store → F001
+    /// с полученным материалом. При неудаче — SN-деривация (best effort).
+    /// Во время fetch'а watchdog не запущен (у клиента свой 20s-таймаут на
+    /// попытку); watchdog стартует после записи challenge. Completion
+    /// URLSession-очереди — перепрыгиваем на bleQueue.
+    private func fetchCnProvisionedKeysThenWriteChallenge(_ f001: CBCharacteristic) {
+        print("[AidexSensor] F-series without stored material — fetching provisioned keys from CN cloud")
+        statusMessage = "Fetching CN keys…"
+        let token = AidexProvisioningStore.shared.token()
+        AiDexCnCloudClient().getProvisionedKeys(serial: serial, token: token) { [weak self] result in
+            guard let self else { return }
+            self.bleQueue.async {
+                guard case .keyExchange = self.connectionPhase else { return }
+                if let material = result.value?["material"] as? AidexPairingMaterial {
+                    self.keyExchange.applyProvisionedMaterial(material)
+                    _ = AidexProvisioningStore.shared.saveAndInstall(self.bareSerial, secret: material.secret, iv: material.iv)
+                    self.statusMessage = "Pairing..."
+                    print("[AidexSensor] CN provisioned keys applied for \(self.bareSerial)")
+                } else {
+                    print("[AidexSensor] CN fetch failed (\(result.error)) — falling back to serial derivation")
+                }
+                self.writeFreshPairChallenge(f001)
+            }
+        }
+    }
+
+    /// BloodControl API для F-серии без материала: запрос → store → F001
+    /// с полученным материалом (фасад сам коммитит ключи в store). При
+    /// промахе/ошибке — CN-облак (если есть сессия), затем SN-деривация
+    /// (best effort). Ответы сервера — понятным текстом (лог + statusMessage).
+    /// Во время fetch'а watchdog не запущен (как у CN-fetch); completion
+    /// фасада — main queue, перепрыгиваем на bleQueue.
+    private func fetchBloodControlKeysThenWriteChallenge(_ f001: CBCharacteristic) {
+        print("[AidexSensor] F-series without stored material — requesting keys from BloodControl")
+        statusMessage = "Fetching BloodControl keys…"
+        BloodControlAidex.shared.requestAndInstall(serial: bareSerial) { [weak self] result in
+            guard let self else { return }
+            self.bleQueue.async {
+                guard case .keyExchange = self.connectionPhase else { return }
+                if let material = result.keys {
+                    self.keyExchange.applyProvisionedMaterial(material)
+                    self.statusMessage = "Pairing..."
+                    print("[AidexSensor] BloodControl keys applied for \(self.bareSerial)")
+                    self.writeFreshPairChallenge(f001)
+                } else {
+                    print("[AidexSensor] BloodControl fetch failed (\(result.error))")
+                    if AidexProvisioningStore.shared.hasSession() {
+                        self.fetchCnProvisionedKeysThenWriteChallenge(f001)
+                    } else {
+                        self.statusMessage = "Pairing..."
+                        print("[AidexSensor] No CN session — using serial derivation")
+                        self.writeFreshPairChallenge(f001)
+                    }
+                }
+            }
+        }
     }
 
     private func keyExchangeWatchdogStart() {

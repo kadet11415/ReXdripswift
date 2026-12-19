@@ -150,12 +150,11 @@ MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQDl/TtBd/zpLD8XohNE43D43tivCT1d
     private static var privateSecKey: SecKey? = makeSecKey(privateKey, isPublic: false)
 
     private static func makeSecKey(_ base64: String, isPublic: Bool) -> SecKey? {
-        guard let der = Data(base64Encoded: base64) else { return nil }
-        let attributes: [String: Any] = [
-            String(kSecAttrKeyType): String(kSecAttrKeyTypeRSA),
-            String(kSecAttrIsPermanent): false,
-        ]
-        return SecKeyCreateWithData(der as CFData, attributes as CFDictionary, nil)
+        // Без kSecAttrKeyClass SecKeyCreateWithData падает ("Unsupported key
+        // class"), а PKCS#8-приватный ключ не принимается вовсе — общий
+        // AidexSecKey разворачивает PKCS#8 в PKCS#1 (иначе CN-шифрование
+        // молча не работало: publicSecKey/privateSecKey всегда nil).
+        AidexSecKey.rsa(base64: base64, isPublic: isPublic)
     }
 }
 

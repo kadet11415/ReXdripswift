@@ -120,18 +120,75 @@ final class AiDexPairKeyVault {
         "pairKey_v1_" + AiDexPairKeyBackup.canonicalBareSerial(serial)
     }
 
-    private func readCopies(_ serial: String) -> [Data] {
-        let key = account(serial)
-        let bare = AiDexPairKeyBackup.canonicalBareSerial(serial)
+    /// Legacy-нормализация (до `AiDexSerialIdentity`): stripPrefix + trim + upper.
+    /// Только для миграции старых vault-записей.
+    private static func legacyCanonicalBareSerial(_ serial: String) -> String {
+        SerialCrypto.stripPrefix(serial).trimmingCharacters(in: .whitespaces).uppercased()
+    }
+
+    private func readCopies(forKey key: String, acceptedBare: String) -> [Data] {
         return [primary, recovery].compactMap { store in
             guard let payload = store.read(key),
                   let record = AiDexPairKeyBackup.decode(payload),
-                  record.bareSerial == bare else {
-                print("[AidexPairKeyVault] ignoring corrupt copy for \(bare)")
+                  record.bareSerial == acceptedBare else {
+                print("[AidexPairKeyVault] ignoring corrupt copy for \(acceptedBare)")
                 return nil
             }
             return record.pairKey
         }
+    }
+
+    private func readCopies(_ serial: String) -> [Data] {
+        let bare = AiDexPairKeyBackup.canonicalBareSerial(serial)
+        let copies = readCopies(forKey: account(serial), acceptedBare: bare)
+        if !copies.isEmpty { return copies }
+        // Миграция: записи, закешенные старой версией приложения под legacy-ключом
+        // (например «IndiaX-…» → «INDIAX-…»). Legacy-payload канонизировал sensor-поле
+        // СТАРЫМ правилом и считал checksum по нему, а decode() теперь канонизирует
+        // новым — поэтому парсим вручную со старой семантикой, затем перезаписываем
+        // под новым ключом.
+        let legacyBare = Self.legacyCanonicalBareSerial(serial)
+        let legacyKey = "pairKey_v1_" + legacyBare
+        guard legacyKey != account(serial) else { return copies }
+        let legacy = [primary, recovery].compactMap { store -> Data? in
+            guard let payload = store.read(legacyKey),
+                  let record = Self.decodeLegacyPayload(payload),
+                  record.bareSerial == legacyBare else { return nil }
+            return record.pairKey
+        }
+        guard let migrated = legacy.first, legacy.allSatisfy({ $0 == migrated }) else { return copies }
+        print("[AidexPairKeyVault] migrating legacy PAIR credential for \(bare)")
+        _ = writeCopies(serial, migrated)
+        return [migrated]
+    }
+
+    /// Legacy-парсинг payload'а (старая семантика encode): sensor-поле берётся
+    /// как есть (без реконкатонизации), checksum сверяется по нему же.
+    private static func decodeLegacyPayload(_ payload: String) -> (bareSerial: String, pairKey: Data)? {
+        let lines = payload.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        guard let first = lines.first, first == AiDexPairKeyBackup.magic else { return nil }
+        var fields: [String: String] = [:]
+        for line in lines.dropFirst() {
+            guard let sep = line.firstIndex(of: "=") else { continue }
+            fields[String(line[..<sep]).trimmingCharacters(in: .whitespaces)] =
+                String(line[line.index(after: sep)...]).trimmingCharacters(in: .whitespaces)
+        }
+        guard fields["version"] == AiDexPairKeyBackup.version else { return nil }
+        let rawSensor = (fields["sensor"] ?? "").trimmingCharacters(in: .whitespaces)
+        let keyHex = (fields["pair_key"] ?? "").uppercased()
+        guard keyHex.count == AiDexPairKeyBackup.pairKeyBytes * 2 else { return nil }
+        var key = Data(capacity: AiDexPairKeyBackup.pairKeyBytes)
+        for i in 0..<AiDexPairKeyBackup.pairKeyBytes {
+            let pair = keyHex[keyHex.index(keyHex.startIndex, offsetBy: i * 2)..<keyHex.index(keyHex.startIndex, offsetBy: i * 2 + 2)]
+            guard let byte = UInt8(pair, radix: 16) else { return nil }
+            key.append(byte)
+        }
+        let input = "\(AiDexPairKeyBackup.magic)\n\(AiDexPairKeyBackup.version)\n\(rawSensor)\n\(keyHex)"
+        let expected = Data(SHA256.hash(data: Data(input.utf8))).map { String(format: "%02x", $0) }.joined()
+        guard expected == (fields["sha256"] ?? "").lowercased() else { return nil }
+        return (rawSensor, key)
     }
 
     private func writeCopies(_ serial: String, _ pairKey: Data) -> Bool {

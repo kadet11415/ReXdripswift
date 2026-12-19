@@ -2951,8 +2951,7 @@ extension UserDefaults {
     /// OSLogEnabled - default false
     var OSLogEnabled: Bool {
         get {
-            // Temporarily enabled for Aidex debugging — revert to bool(forKey:) when done
-            return true
+            return bool(forKey: Key.OSLogEnabled.rawValue)
         }
         set {
             set(newValue, forKey: Key.OSLogEnabled.rawValue)

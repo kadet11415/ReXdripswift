@@ -127,9 +127,10 @@ final class AidexProvisioningStore {
     }
 
     /// Канонизация serial'а (Kotlin `AiDexPairingMaterialFile.normalizeSerial`):
-    /// bare (strip `X-`/префикса), trim, upper; ровно 8..14 alphanumeric.
+    /// bare (strip `X-`/префикса через `AiDexSerialIdentity`), trim, upper;
+    /// ровно 8..14 alphanumeric.
     static func normalizeSerial(_ raw: String) -> String? {
-        let bare = SerialCrypto.stripPrefix(raw).trimmingCharacters(in: .whitespaces).uppercased()
+        let bare = AiDexSerialIdentity.bareSerial(raw)
         guard bare.count >= 8, bare.count <= 14, bare.allSatisfy({ $0.isLetter || $0.isNumber }) else { return nil }
         return bare
     }

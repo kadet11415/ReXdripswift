@@ -22,10 +22,12 @@ enum AiDexPairKeyBackup {
         let pairKey: Data
     }
 
-    /// Канонический bare-serial: stripPrefix + trim + upper (Kotlin
-    /// `canonicalBareSerial`).
+    /// Канонический bare-serial: `AiDexSerialIdentity.bareSerial` (Kotlin
+    /// `canonicalBareSerial`). Покрывает семейные префиксы (AIDEX/LINX/LUMI/
+    /// VISTA/SMART/INDIA/VITATOK), склеенные формы («IndiaX-…», «VitaTok-…»)
+    /// и любой однобуквенный generation-префикс.
     static func canonicalBareSerial(_ serial: String) -> String {
-        SerialCrypto.stripPrefix(serial).trimmingCharacters(in: .whitespaces).uppercased()
+        AiDexSerialIdentity.bareSerial(serial)
     }
 
     static func encode(serial: String, pairKey: Data) -> String? {

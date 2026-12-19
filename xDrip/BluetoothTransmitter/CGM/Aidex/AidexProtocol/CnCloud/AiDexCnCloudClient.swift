@@ -130,7 +130,7 @@ final class AiDexCnCloudClient {
     /// `X-Forwarded-For`; повторы только transient-коды 500/100010
     /// («请求过于频繁» / China-availability), прочие ошибки — стоп сразу.
     func getProvisionedKeys(serial: String, token: String, completion: @escaping (Result) -> Void) {
-        let bareSerial = SerialCrypto.stripPrefix(serial)
+        let bareSerial = AiDexSerialIdentity.bareSerial(serial)
         if bareSerial.isEmpty {
             completion(Result(error: "Invalid sensor serial"))
             return
@@ -168,7 +168,7 @@ final class AiDexCnCloudClient {
             }
             let responseSerial = (data["deviceSn"] as? String) ?? ""
             if !responseSerial.isEmpty,
-               SerialCrypto.stripPrefix(responseSerial).lowercased() != bareSerial.lowercased() {
+               AiDexSerialIdentity.bareSerial(responseSerial).lowercased() != bareSerial.lowercased() {
                 completion(Result(error: "Server returned pairing material for another sensor"))
                 return
             }

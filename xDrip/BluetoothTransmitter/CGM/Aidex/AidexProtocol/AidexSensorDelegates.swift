@@ -56,8 +56,8 @@ extension AidexSensor: CBCentralManagerDelegate {
                 return
             }
         } else {
-            guard name.localizedCaseInsensitiveContains(SerialCrypto.stripPrefix(candidate))
-                  || candidate.localizedCaseInsensitiveContains(SerialCrypto.stripPrefix(name))
+            guard name.localizedCaseInsensitiveContains(AiDexSerialIdentity.bareSerial(candidate))
+                  || candidate.localizedCaseInsensitiveContains(AiDexSerialIdentity.bareSerial(name))
             else {
                 print("[AidexSensor] didDiscover: name=\(name) does NOT match candidate=\(candidate) — skipping")
                 return
