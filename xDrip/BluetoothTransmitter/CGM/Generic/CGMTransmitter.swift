@@ -206,6 +206,9 @@ enum CGMTransmitterType:String, CaseIterable {
 
     case sibionicsCN = "Sibionics GS1 CN (14-day)"
 
+    /// Sibionics GS3 CN sensor: request/response protocol, AES-OFB/RC4 framed 16-byte pages.
+    case sibionicsGS3CN = "Sibionics GS3 CN"
+
     /// Direct Medtrum Nano glucose is already consumed by the connected pump and must not be
     /// exported as an independent CGM source to another OS-AID system.
     var osAidSharingPolicy: OSAidSharingPolicy {
@@ -233,7 +236,7 @@ enum CGMTransmitterType:String, CaseIterable {
 
         case .Aidex:
             return .Aidex
-        case .sibionicsCN:
+        case .sibionicsCN, .sibionicsGS3CN:
             return .SibionicsCN
 
         }
@@ -273,7 +276,7 @@ enum CGMTransmitterType:String, CaseIterable {
             // its internal sensor record from the sensorAge we pass with each reading.
             return true
 
-        case .Aidex, .sibionicsCN:
+        case .Aidex, .sibionicsCN, .sibionicsGS3CN:
             return true
 
         }
@@ -303,7 +306,7 @@ enum CGMTransmitterType:String, CaseIterable {
             // EasyPatch owns sensor lifecycle. xDrip should not offer a manual start UI.
             return false
 
-        case .Aidex, .sibionicsCN:
+        case .Aidex, .sibionicsCN, .sibionicsGS3CN:
             return false
 
         }
@@ -336,7 +339,7 @@ enum CGMTransmitterType:String, CaseIterable {
             // No pump-battery surface in xDrip. Reuse the generic threshold so the UI has a sane default.
             return ConstantsDefaultAlertLevels.defaultBatteryAlertLevelLibre2
 
-        case .Aidex, .sibionicsCN:
+        case .Aidex, .sibionicsCN, .sibionicsGS3CN:
             return ConstantsDefaultAlertLevels.defaultBatteryAlertLevelLibre2
 
         }
@@ -363,7 +366,7 @@ enum CGMTransmitterType:String, CaseIterable {
         case .dexcomG7:
             return "voltB"
 
-        case .ottai, .medtrumTouchCareNano, .sibionicsCN:
+        case .ottai, .medtrumTouchCareNano, .sibionicsCN, .sibionicsGS3CN:
             return ""
 
         case .Aidex:

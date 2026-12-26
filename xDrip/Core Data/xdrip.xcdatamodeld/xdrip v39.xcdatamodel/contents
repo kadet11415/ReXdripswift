@@ -67,6 +67,7 @@
 <relationship name="aidex" optional="YES" maxCount="1" deletionRule="Cascade" destinationEntity="Aidex" inverseName="blePeripheral" inverseEntity="Aidex"/>
 <relationship name="ottai" optional="YES" maxCount="1" deletionRule="Cascade" destinationEntity="Ottai" inverseName="blePeripheral" inverseEntity="Ottai"/>
 <relationship name="sibionicsCN" optional="YES" maxCount="1" deletionRule="Cascade" destinationEntity="SibionicsCN" inverseName="blePeripheral" inverseEntity="SibionicsCN"/>
+<relationship name="sibionicsGS3CN" optional="YES" maxCount="1" deletionRule="Cascade" destinationEntity="SibionicsGS3CN" inverseName="blePeripheral" inverseEntity="SibionicsGS3CN"/>
         <attribute name="address" attributeType="String"/>
         <attribute name="alias" optional="YES" attributeType="String"/>
         <attribute name="hasConnectedSinceActivation" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
@@ -337,5 +338,11 @@
         <attribute name="declaredMAC" optional="YES" attributeType="String"/>
         <attribute name="startAuthorized" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
         <relationship name="blePeripheral" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="BLEPeripheral" inverseName="sibionicsCN" inverseEntity="BLEPeripheral"/>
+    </entity>
+    <entity name="SibionicsGS3CN" representedClassName=".SibionicsGS3CN" syncable="YES">
+        <attribute name="sensorCode" optional="YES" attributeType="String"/>
+        <attribute name="declaredMAC" optional="YES" attributeType="String"/>
+        <attribute name="startAuthorized" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <relationship name="blePeripheral" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="BLEPeripheral" inverseName="sibionicsGS3CN" inverseEntity="BLEPeripheral"/>
     </entity>
 </model>

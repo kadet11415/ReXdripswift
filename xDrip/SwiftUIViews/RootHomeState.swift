@@ -769,7 +769,8 @@ final class RootHomeStateModel: ObservableObject {
                 : ConstantsMaster.minimumSensorWarmUpRequiredInMinutesDexcomG5G6
             warmUpMinutes = sensorAgeInMinutes < requiredMinutes ? requiredMinutes : nil
         } else if UserDefaults.standard.isMaster,
-                  cgmTransmitter?.cgmTransmitterType() == .sibionicsCN {
+                  let cgmTransmitterType = cgmTransmitter?.cgmTransmitterType(),
+                  cgmTransmitterType == .sibionicsCN || cgmTransmitterType == .sibionicsGS3CN {
             warmUpMinutes = sensorAgeInMinutes < 60 ? 60 : nil
         } else if UserDefaults.standard.isMaster,
                   cgmTransmitter?.cgmTransmitterType() == .Aidex {

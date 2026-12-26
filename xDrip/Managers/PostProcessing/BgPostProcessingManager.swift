@@ -1488,7 +1488,7 @@ class BgPostProcessingManager {
             return currentMasterLibreUsesNativeAlgorithm() ? nil : .masterLibreUsesCalibration
         case .dexcom:
             return currentMasterSourceIsDexcomG6() ? .masterDexcomG6UsesCalibration : nil
-        case .dexcomG7, .Libre3, .medtrumTouchCareNano, .ottai, .Aidex, .sibionicsCN:
+        case .dexcomG7, .Libre3, .medtrumTouchCareNano, .ottai, .Aidex, .sibionicsCN, .sibionicsGS3CN:
             return nil
         }
     }
@@ -1535,6 +1535,8 @@ class BgPostProcessingManager {
             return connectedCGMPeripherals.first { $0.aidex != nil }
         case .sibionicsCN:
             return connectedCGMPeripherals.first { $0.sibionicsCN != nil }
+        case .sibionicsGS3CN:
+            return connectedCGMPeripherals.first { $0.sibionicsGS3CN != nil }
         case nil:
             return nil
         }

@@ -48,6 +48,7 @@ enum BluetoothPeripheralType: String, CaseIterable {
 
     /// Sibionics GS1 CN 14-day CGM sensor
     case SibionicsCNType = "Sibionics GS1 CN (14-day)"
+    case SibionicsGS3CNType = "Sibionics GS3 CN"
 
     func createNewBluetoothPeripheral(withAddress address: String, withName name: String, nsManagedObjectContext: NSManagedObjectContext) -> BluetoothPeripheral {
         
@@ -103,6 +104,9 @@ enum BluetoothPeripheralType: String, CaseIterable {
         case .SibionicsCNType:
             return SibionicsCN(address: address, name: name, alias: nil, nsManagedObjectContext: nsManagedObjectContext)
 
+        case .SibionicsGS3CNType:
+            return SibionicsGS3CN(address: address, name: name, alias: nil, nsManagedObjectContext: nsManagedObjectContext)
+
         }
 
     }
@@ -115,7 +119,7 @@ enum BluetoothPeripheralType: String, CaseIterable {
         case .M5StackType, .M5StickCType:
             return .M5Stack
             
-        case .DexcomType, .BubbleType, .MiaoMiaoType, .Libre2Type, .Libre3Type, .DexcomG7Type, .OttaiType, .MedtrumTouchCareNanoType, .AidexType, .SibionicsCNType:
+        case .DexcomType, .BubbleType, .MiaoMiaoType, .Libre2Type, .Libre3Type, .DexcomG7Type, .OttaiType, .MedtrumTouchCareNanoType, .AidexType, .SibionicsCNType, .SibionicsGS3CNType:
             return .CGM
 
         case .Libre3HeartBeatType, .DexcomG7HeartBeatType, .OmniPodHeartBeatType:

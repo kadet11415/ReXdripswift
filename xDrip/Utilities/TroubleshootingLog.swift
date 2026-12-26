@@ -45,6 +45,7 @@ enum TroubleshootingLogSource: String, Codable {
     case medtrumNano
     case aidex
     case sibionicsCN
+    case sibionicsGS3CN
     case nightscout
     case libreLinkUp
     case libreLinkUpRussia
@@ -106,6 +107,8 @@ enum TroubleshootingLogSource: String, Codable {
             self = .aidex
         case .sibionicsCN:
             self = .sibionicsCN
+        case .sibionicsGS3CN:
+            self = .sibionicsGS3CN
         }
     }
 
@@ -148,6 +151,8 @@ enum TroubleshootingLogSource: String, Codable {
             self = .aidex
         case .SibionicsCNType:
             self = .sibionicsCN
+        case .SibionicsGS3CNType:
+            self = .sibionicsGS3CN
         case .M5StackType, .M5StickCType, .Libre3HeartBeatType,
              .DexcomG7HeartBeatType, .OmniPodHeartBeatType:
             return nil
@@ -174,6 +179,7 @@ enum TroubleshootingLogSource: String, Codable {
         case .medtrumNano: return "Medtrum Nano Pump CGM"
         case .aidex: return "AiDex/Linx/LumiFlex"
         case .sibionicsCN: return "Sibionics GS1 CN"
+        case .sibionicsGS3CN: return "Sibionics GS3 CN"
         case .nightscout: return "Nightscout"
         case .libreLinkUp: return "LibreLinkUp"
         case .libreLinkUpRussia: return "LibreLinkUp Russia"
@@ -193,7 +199,7 @@ enum TroubleshootingLogSource: String, Codable {
             return true
         case .dexcom, .dexcomG5, .dexcomG6, .dexcomOne, .dexcomG7, .dexcomOnePlus,
              .dexcomStelo, .miaoMiao, .bubble, .libre3, .libre2, .libre2EU, .libre2PlusEU,
-             .ottai, .medtrumNano, .aidex, .sibionicsCN:
+             .ottai, .medtrumNano, .aidex, .sibionicsCN, .sibionicsGS3CN:
             return false
         }
     }

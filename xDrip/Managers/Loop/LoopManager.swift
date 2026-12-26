@@ -299,6 +299,7 @@ enum XDripCGMMetadataBuilder {
         case .ottai: return "ottai_syai"
         case .Aidex: return "aidex"
         case .sibionicsCN: return "sibionics-cn"
+        case .sibionicsGS3CN: return "sibionics-gs3-cn"
         case nil: return nil
         }
     }
@@ -317,7 +318,7 @@ enum XDripCGMMetadataBuilder {
 
     private static func directExpectedInterval(_ type: CGMTransmitterType?) -> Double? {
         switch type {
-        case .dexcom, .dexcomG7, .sibionicsCN: return 300
+        case .dexcom, .dexcomG7, .sibionicsCN, .sibionicsGS3CN: return 300
         case .Libre3, .Libre2, .miaomiao, .Bubble, .medtrumTouchCareNano, .ottai, .Aidex: return 60
         case nil: return nil
         }
@@ -346,7 +347,7 @@ enum XDripCGMMetadataBuilder {
                 : ConstantsMaster.minimumSensorWarmUpRequiredInMinutesDexcomG5G6)
         case .ottai:
             return .minutes(ConstantsMaster.minimumSensorWarmUpRequiredInMinutesOttai)
-        case .sibionicsCN:
+        case .sibionicsCN, .sibionicsGS3CN:
             return GS1Policy.warmup
         case .Libre3, .Libre2, .miaomiao, .Bubble, .medtrumTouchCareNano, .Aidex:
             return .minutes(ConstantsMaster.minimumSensorWarmUpRequiredInMinutes)

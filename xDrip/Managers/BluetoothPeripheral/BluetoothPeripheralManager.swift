@@ -174,7 +174,7 @@ class BluetoothPeripheralManager: NSObject {
                         _ = m5StackBluetoothTransmitter.writeBgReadingInfo(bgReading: bgReadingToSend[0])
                     }
                     
-                case .DexcomType, .BubbleType, .MiaoMiaoType, .Libre2Type, .Libre3Type, .DexcomG7Type, .OttaiType, .MedtrumTouchCareNanoType, .AidexType, .SibionicsCNType:
+                case .DexcomType, .BubbleType, .MiaoMiaoType, .Libre2Type, .Libre3Type, .DexcomG7Type, .OttaiType, .MedtrumTouchCareNanoType, .AidexType, .SibionicsCNType, .SibionicsGS3CNType:
                     // cgm's don't receive reading, they send it
                     break
 
@@ -437,6 +437,11 @@ class BluetoothPeripheralManager: NSObject {
                         newTransmitter = CGMSibionicsTransmitter(address: device.blePeripheral.address, name: device.blePeripheral.name, code: device.sensorCode, mac: device.declaredMAC, authorized: device.startAuthorized && device.blePeripheral.shouldconnect, bluetoothTransmitterDelegate: self, cGMTransmitterDelegate: cgmTransmitterDelegate)
                     }
 
+                case .SibionicsGS3CNType:
+                    if let device = bluetoothPeripheral as? SibionicsGS3CN, let cgmTransmitterDelegate {
+                        newTransmitter = CGMSibionicsGS3Transmitter(address: device.blePeripheral.address, name: device.blePeripheral.name, code: device.sensorCode, mac: device.declaredMAC, authorized: device.startAuthorized && device.blePeripheral.shouldconnect, bluetoothTransmitterDelegate: self, cGMTransmitterDelegate: cgmTransmitterDelegate)
+                    }
+
                 case .AidexType:
 
                     if let aidex = bluetoothPeripheral as? Aidex {
@@ -543,6 +548,9 @@ class BluetoothPeripheralManager: NSObject {
 
             case .SibionicsCNType:
                 if bluetoothTransmitter is CGMSibionicsTransmitter { return .SibionicsCNType }
+
+            case .SibionicsGS3CNType:
+                if bluetoothTransmitter is CGMSibionicsGS3Transmitter { return .SibionicsGS3CNType }
 
             case .AidexType:
                 if bluetoothTransmitter is CGMAidexTransmitter {
@@ -656,6 +664,11 @@ class BluetoothPeripheralManager: NSObject {
             guard let cgmTransmitterDelegate else { fatalError("Missing CGM delegate") }
             // Initial pairing uses the passive, explicit UI picker. This placeholder cannot write.
             return CGMSibionicsTransmitter(address: nil, name: nil, code: nil, mac: nil, authorized: false, bluetoothTransmitterDelegate: bluetoothTransmitterDelegate ?? self, cGMTransmitterDelegate: cgmTransmitterDelegate)
+
+        case .SibionicsGS3CNType:
+            guard let cgmTransmitterDelegate else { fatalError("Missing CGM delegate") }
+            // Initial pairing uses the passive, explicit UI picker. This placeholder cannot write.
+            return CGMSibionicsGS3Transmitter(address: nil, name: nil, code: nil, mac: nil, authorized: false, bluetoothTransmitterDelegate: bluetoothTransmitterDelegate ?? self, cGMTransmitterDelegate: cgmTransmitterDelegate)
 
         case .AidexType:
 
@@ -1192,6 +1205,18 @@ class BluetoothPeripheralManager: NSObject {
                         }
                     }
 
+                case .SibionicsGS3CNType:
+                    if let device = blePeripheral.sibionicsGS3CN {
+                        blePeripheralFound = true
+                        let index = insertInBluetoothPeripherals(bluetoothPeripheral: device)
+                        if device.blePeripheral.shouldconnect && device.startAuthorized {
+                            bluetoothTransmitters.insert(CGMSibionicsGS3Transmitter(address: device.blePeripheral.address, name: device.blePeripheral.name, code: device.sensorCode, mac: device.declaredMAC, authorized: true, bluetoothTransmitterDelegate: self, cGMTransmitterDelegate: cgmTransmitterDelegate), at: index)
+                            currentCgmTransmitterAddress = blePeripheral.address
+                        } else {
+                            bluetoothTransmitters.insert(nil, at: index)
+                        }
+                    }
+
                 case .AidexType:
 
                     if let aidex = blePeripheral.aidex {
@@ -1335,7 +1360,7 @@ class BluetoothPeripheralManager: NSObject {
                     bluetoothPeripheral.blePeripheral.parameterUpdateNeededAtNextConnect = true
                 }
              
-            case .DexcomType, .BubbleType, .MiaoMiaoType, .Libre2Type, .Libre3Type, .Libre3HeartBeatType, .DexcomG7HeartBeatType, .OmniPodHeartBeatType, .DexcomG7Type, .OttaiType, .MedtrumTouchCareNanoType, .AidexType, .SibionicsCNType:
+            case .DexcomType, .BubbleType, .MiaoMiaoType, .Libre2Type, .Libre3Type, .Libre3HeartBeatType, .DexcomG7HeartBeatType, .OmniPodHeartBeatType, .DexcomG7Type, .OttaiType, .MedtrumTouchCareNanoType, .AidexType, .SibionicsCNType, .SibionicsGS3CNType:
 
                 // nothing to check
                 break

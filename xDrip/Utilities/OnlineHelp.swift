@@ -441,7 +441,7 @@ extension BluetoothPeripheralType {
             return .medtrumNano
         case .AidexType:
             return .aidex
-        case .SibionicsCNType:
+        case .SibionicsCNType, .SibionicsGS3CNType:
             return .addDirectCGM
         }
     }

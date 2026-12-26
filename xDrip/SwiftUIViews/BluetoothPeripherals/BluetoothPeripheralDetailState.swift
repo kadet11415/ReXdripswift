@@ -741,7 +741,7 @@ final class BluetoothPeripheralDetailState: NSObject, ObservableObject {
             return makeHeartbeatBatterySections() + makeGenericHeartbeatSettingsSections()
         case .DexcomG7HeartBeatType:
             return makeHeartbeatBatterySections()
-        case .OmniPodHeartBeatType, .SibionicsCNType:
+        case .OmniPodHeartBeatType, .SibionicsCNType, .SibionicsGS3CNType:
             return []
         }
     }

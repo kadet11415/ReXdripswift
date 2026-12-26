@@ -779,6 +779,9 @@ class Trace {
                     case .SibionicsCNType:
                         traceInfo.appendStringAndNewLine("        Type: Sibionics GS1 CN (14-day)")
 
+                    case .SibionicsGS3CNType:
+                        traceInfo.appendStringAndNewLine("        Type: Sibionics GS3 CN")
+
                     case .AidexType:
                         if let aidex = blePeripheral.aidex {
 

@@ -2023,7 +2023,7 @@ import AppIntents
             // calibration factor decoded from each packet, so xDrip should not run its own calibrator.
             calibrator = NoCalibrator()
 
-        case .Aidex, .sibionicsCN:
+        case .Aidex, .sibionicsCN, .sibionicsGS3CN:
             // These sources send final calibrated data — no xDrip-side calibration needed
             calibrator = NoCalibrator()
 
