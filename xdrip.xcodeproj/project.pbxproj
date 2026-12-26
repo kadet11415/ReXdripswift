@@ -657,6 +657,7 @@
 		ECD56B11C55F30A2A73CF95D /* Libre3+CoreDataClass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 327E7A39ACA06F8CA491D1F3 /* Libre3+CoreDataClass.swift */; };
 		EE3264C200ADA1F7B3A6BE96 /* SyaiCoefficientDecipherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7B1C4AE4F543080CAF088EC /* SyaiCoefficientDecipherTests.swift */; };
 		EE6759F48D7514F46FF5F489 /* AiDexSetupKeyGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB87A13605D1A2A4002314CE /* AiDexSetupKeyGate.swift */; };
+		5031AC96A68830B2194611BC /* AiDexBootstrapPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BCA89E8409D6F5B18419C4B /* AiDexBootstrapPolicy.swift */; };
 		EF0F6843C7575DB6194C92F3 /* SyaiApplicatorCode.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE8C73105BD65B067B49E908 /* SyaiApplicatorCode.swift */; };
 		F100A001ABCDEF1234567801 /* DexcomG7AuthBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = 47F012D02FC9D71700112233 /* DexcomG7AuthBridge.m */; };
 		F100A002ABCDEF1234567802 /* DexcomG7ECC.c in Sources */ = {isa = PBXBuildFile; fileRef = 47F012D32FC9D71700112233 /* DexcomG7ECC.c */; };
@@ -1924,6 +1925,7 @@
 		E9BEDF09A0EA29678D9E4DE6 /* SyaiAlertCondition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyaiKit/Sensor/SyaiAlertCondition.swift; sourceTree = SOURCE_ROOT; };
 		EA88E2665CEC0D1EA97763A6 /* CGMOttaiTransmitter+Auth.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "CGMOttaiTransmitter+Auth.swift"; sourceTree = "<group>"; };
 		EB87A13605D1A2A4002314CE /* AiDexSetupKeyGate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AiDexSetupKeyGate.swift; sourceTree = "<group>"; };
+		6BCA89E8409D6F5B18419C4B /* AiDexBootstrapPolicy.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AiDexBootstrapPolicy.swift; sourceTree = "<group>"; };
 		EDE6254D34B14023AFCB96B978EC59 /* AiDexCnProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AiDexCnProtocol.swift; sourceTree = "<group>"; };
 		EE8C73105BD65B067B49E908 /* SyaiApplicatorCode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyaiKit/Pairing/SyaiApplicatorCode.swift; sourceTree = SOURCE_ROOT; };
 		EF87C060359A4814B0441E66 /* AESCFB.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AESCFB.swift; sourceTree = "<group>"; };
@@ -3523,6 +3525,7 @@
 				C76278B6D5EB407E97DBE836 /* SerialCrypto.swift */,
 				B9E1E1A11CAC3CCFBE69EC7B /* AiDexSerialIdentity.swift */,
 				EB87A13605D1A2A4002314CE /* AiDexSetupKeyGate.swift */,
+				6BCA89E8409D6F5B18419C4B /* AiDexBootstrapPolicy.swift */,
 				87DF236B8BF3EA879725173A /* BloodControl */,
 				FDFB9A2B2C758553119DA6A7 /* AidexSecKey.swift */,
 			);
@@ -6192,6 +6195,7 @@
 				B4BF525DF92C9A65870E9F3F /* TextsLibre3.swift in Sources */,
 				67BE2FE102350447E0C1D9BB /* AiDexSerialIdentity.swift in Sources */,
 				EE6759F48D7514F46FF5F489 /* AiDexSetupKeyGate.swift in Sources */,
+				5031AC96A68830B2194611BC /* AiDexBootstrapPolicy.swift in Sources */,
 				7AB620D2AD7CF9AB1B42DBD0 /* BloodControlProtocol.swift in Sources */,
 				BDF70FF9C9B0713FD6F24B37 /* BloodControlTransport.swift in Sources */,
 				04455982C72995DF74BE5C85 /* BloodControlAidexKeyProvider.swift in Sources */,

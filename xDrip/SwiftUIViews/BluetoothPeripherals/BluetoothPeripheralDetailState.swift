@@ -3200,6 +3200,13 @@ private extension BluetoothPeripheralDetailState {
                 detail: AidexProvisioningStore.shared.accountLabel()
             ))
             actionRows.append(row(
+                id: "aidex-cn-fetch-keys",
+                title: Texts_BluetoothPeripheralsView.cnFetchKeys,
+                detail: Texts_BluetoothPeripheralsView.cnFetchKeysDetail,
+                detailLineLimit: 3, showsDisclosure: true,
+                action: { [weak self] in self?.requestCnProvisionedKeys() }
+            ))
+            actionRows.append(row(
                 id: "aidex-cn-sign-out",
                 title: Texts_BluetoothPeripheralsView.signOut,
                 detail: Texts_BluetoothPeripheralsView.cnSignOutDetail,
@@ -5350,6 +5357,39 @@ extension BluetoothPeripheralDetailState {
         AidexProvisioningStore.shared.clearSession()
         showInfo(title: Texts_BluetoothPeripheralsView.signOut, message: Texts_BluetoothPeripheralsView.cnSignedOutMsg)
         refresh()
+    }
+
+    /// Явный запрос provisioned-ключей F-сенсора из CN-облака (getSnConfig).
+    /// Требует активной CN-сессии. Успех — материал сохранён в store; сенсор
+    /// подхватит его при следующем key-exchange (переподключении). Ответ
+    /// сервера — alert'ом. Completion CN-клиента — фоновая очередь → main.
+    func requestCnProvisionedKeys() {
+        guard let bluetoothPeripheral,
+              let serial = AidexProvisioningStore.normalizeSerial(bluetoothPeripheral.blePeripheral.name ?? "") else {
+            showInfo(title: Texts_BluetoothPeripheralsView.cnFetchKeys,
+                     message: Texts_BluetoothPeripheralsView.cnFetchKeysDetail)
+            return
+        }
+        let token = AidexProvisioningStore.shared.token()
+        AiDexCnCloudClient().getProvisionedKeys(serial: serial, token: token) { [weak self] result in
+            guard let self else { return }
+            DispatchQueue.main.async {
+                if let material = result.value?["material"] as? AidexPairingMaterial {
+                    AidexProvisioningStore.shared.saveAndInstall(serial, secret: material.secret, iv: material.iv)
+                    self.showInfo(
+                        title: Texts_BluetoothPeripheralsView.cnKeysReceived,
+                        message: String(format: Texts_BluetoothPeripheralsView.cnKeysReceivedMsg, serial)
+                    )
+                    self.refresh()
+                } else {
+                    self.pendingAlert = BluetoothPeripheralDetailAlert(
+                        title: Texts_BluetoothPeripheralsView.cnFetchKeysFailed,
+                        message: result.error,
+                        primaryButtonTitle: "OK"
+                    )
+                }
+            }
+        }
     }
 
     /// SMS-код логина. Успех requestLoginCode — `error.isEmpty` (value=nil),

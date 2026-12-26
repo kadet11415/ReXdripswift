@@ -256,6 +256,13 @@ public final class AidexSensor: NSObject, ObservableObject {
     var calibratedGlucoseCache: [Int: CalibratedHistoryEntry] = [:]
 
     var keyExchangeWatchdog: DispatchWorkItem?
+    /// No-stream watchdog: срабатывает, если после старта стриминга прошло
+    /// `AidexTimeout.noStreamWatchdog` и не пришло ни одного F003. Восстановление:
+    /// saved-PAIR-key → key-exchange failure; иначе одноразовый reconnect.
+    var noStreamWatchdog: DispatchWorkItem?
+    /// True когда no-stream восстановление (reconnect) уже пробовалось в этом
+    /// соединении. Сбрасывается в `resetPerConnectionState`.
+    var noStreamRecoveryAttempted = false
     var historyPageWatchdog: DispatchWorkItem?
     var initialHistoryRequestWork: DispatchWorkItem?
 
@@ -271,6 +278,10 @@ public final class AidexSensor: NSObject, ObservableObject {
     var keyExchangeFailures = 0
     var pairKeyResetPending = false
     var bondRereadCount = 0
+    /// True когда отказ F001-challenge уже вызвал одноразовую эскалацию (fetch
+    /// provisioned-материала CN/BloodControl + повторная запись challenge). Защита от
+    /// бесконечной петли fetch→reject→fetch. Сбрасывается на каждое соединение.
+    var challengeEscalationAttempted = false
     var connectionKeyStartAction: AidexRuntimePolicy.PairKeyStartAction = .freshPair
     var shouldReconnect = true
 
@@ -574,6 +585,8 @@ public final class AidexSensor: NSObject, ObservableObject {
         usingSavedPairKey = false
         pairKeyAwaitingLiveValidation = false
         bondRereadCount = 0
+        challengeEscalationAttempted = false
+        noStreamRecoveryAttempted = false
         connectionKeyStartAction = .freshPair
         autoActivationAttempted = false
         startupControlStage = .idle
@@ -586,6 +599,7 @@ public final class AidexSensor: NSObject, ObservableObject {
         streamingStartedAt = nil
         lastF003Time = nil
         keyExchangeWatchdog?.cancel()
+        noStreamWatchdog?.cancel()
         historyPageWatchdog?.cancel()
         initialHistoryRequestWork?.cancel()
         legacyStartTimeWatchdog?.cancel()
@@ -847,13 +861,26 @@ public final class AidexSensor: NSObject, ObservableObject {
             print("[AidexSensor] Provisioned material cleared — using serial derivation")
             writeFreshPairChallenge(f001)
         } else if AiDexSetupKeyGate.requiresKeys(serial: serial, advertisedName: peripheral?.name ?? config.deviceName) {
-            // F-серия без материала: BloodControl (анонимный, RU-сборка) →
-            // CN-облак (нужна сессия) → SN-деривация (best effort).
-            if BloodControlAidex.shared.available {
+            // F-серия без материала: bootstrap-policy (образец Ottai) выбирает
+            // источник provisioned-ключей: BloodControl (RU) → CN-облак → вход
+            // пользователя. Без ключей F001-challenge сенсор отклонит — эскалация
+            // в `escalateRejectedPairChallenge` повторит попытку после fetch'а.
+            let step = AiDexBootstrapStep.resolve(
+                requiresKeys: true, hasKeys: false,
+                bloodControlAvailable: BloodControlAidex.shared.available,
+                hasCnSession: AidexProvisioningStore.shared.hasSession())
+            print("[AidexSensor] F-series key bootstrap step=\(step)")
+            switch step {
+            case .fetchBloodControl:
                 fetchBloodControlKeysThenWriteChallenge(f001)
-            } else if AidexProvisioningStore.shared.hasSession() {
+            case .fetchCN:
                 fetchCnProvisionedKeysThenWriteChallenge(f001)
-            } else {
+            default:
+                // .signInRequired / .connect: ни BloodControl, ни CN-сессии.
+                // SN-challenge — best effort; явно помечаем, что F-сенсору нужны
+                // ключи из CN-облака (иначе сенсор молча отклонит challenge).
+                statusMessage = "CN sign-in required for this F-series sensor"
+                print("[AidexSensor] F-series without keys and without CN session — SN derivation best effort")
                 writeFreshPairChallenge(f001)
             }
         } else {
@@ -927,6 +954,57 @@ public final class AidexSensor: NSObject, ObservableObject {
         }
     }
 
+    /// Отказ F001-challenge (одиночный 0x00) при SN-деривации. Для F-серии это
+    /// штатный кейс нового сенсора (Aidex.md §6): пробуем добыть provisioned-
+    /// материал (BloodControl → CN-облак) и перезаписать challenge — один раз за
+    /// соединение. Если добыть нечего (нет сессии CN и нет BloodControl) — явно
+    /// сообщаем, что нужен вход в CN-облак, и сигналим UI (aidexNeedsPairing).
+    func escalateRejectedPairChallenge(_ f001: CBCharacteristic) {
+        let requiresKeys = AiDexSetupKeyGate.requiresKeys(serial: serial, advertisedName: peripheral?.name ?? config.deviceName)
+        guard requiresKeys else {
+            // X-серия: SN-challenge отклонён — аномалия, provisioned-ключи не нужны.
+            statusMessage = "New sensor — no pairing challenge accepted"
+            print("[AidexSensor] F001 refused on X-series — no escalation (keys not required)")
+            notifySensorStateChange()
+            return
+        }
+        guard !challengeEscalationAttempted else {
+            // Эскалация уже была — challenge снова отклонён. Ключей недобычно.
+            statusMessage = "Sensor rejected the pairing challenge — provisioned keys unavailable"
+            print("[AidexSensor] F001 challenge rejected again after escalation — keys unavailable")
+            notifySensorStateChange()
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.delegate?.aidexNeedsPairing(self)
+            }
+            return
+        }
+        challengeEscalationAttempted = true
+        // Гасим старый watchdog (от первой записи challenge): он может сработать
+        // во время fetch'а; writeFreshPairChallenge в конце fetch'а запустит новый.
+        keyExchangeWatchdog?.cancel()
+        let step = AiDexBootstrapStep.resolve(
+            requiresKeys: true, hasKeys: false,
+            bloodControlAvailable: BloodControlAidex.shared.available,
+            hasCnSession: AidexProvisioningStore.shared.hasSession())
+        print("[AidexSensor] F001 challenge rejected — escalating via bootstrap step=\(step)")
+        switch step {
+        case .fetchBloodControl:
+            fetchBloodControlKeysThenWriteChallenge(f001)
+        case .fetchCN:
+            fetchCnProvisionedKeysThenWriteChallenge(f001)
+        default:
+            // .signInRequired: нечем добыть ключи автоматически — нужен вход.
+            statusMessage = AiDexBootstrapStep.signInRequired.detail
+            print("[AidexSensor] F001 challenge rejected — no CN session/BloodControl, sign-in required")
+            notifySensorStateChange()
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.delegate?.aidexNeedsPairing(self)
+            }
+        }
+    }
+
     private func keyExchangeWatchdogStart() {
         keyExchangeWatchdog?.cancel()
         let watchdog = DispatchWorkItem { [weak self] in
@@ -935,6 +1013,42 @@ public final class AidexSensor: NSObject, ObservableObject {
         }
         keyExchangeWatchdog = watchdog
         bleQueue.asyncAfter(deadline: .now() + .milliseconds(Int(AidexTimeout.keyExchange)), execute: watchdog)
+    }
+
+    /// No-stream watchdog (Kotlin `scheduleNoStreamWatchdog` + `noStreamWatchdog`
+    /// Runnable, упрощённо): если после старта стриминга прошло
+    /// `AidexTimeout.noStreamWatchdog` и не пришло F003 — восстановление. Валидируемый
+    /// saved-PAIR-ключ считаем отказом key-exchange; иначе одноразовый reconnect
+    /// (чистого refresh-live-CCCD на iOS нет). Если F003 пришёл после
+    /// streamingStartedAt — ничего не делаем.
+    func scheduleNoStreamWatchdog() {
+        noStreamWatchdog?.cancel()
+        let watchdog = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            guard case .streaming = self.connectionPhase else { return }
+            if let last = self.lastF003Time, let started = self.streamingStartedAt, last >= started { return }
+            // Warmup: сенсор ещё не начал давать данные — ждём, а не восстанавливаемся.
+            if self.warmupState.isWarmingUp {
+                self.scheduleNoStreamWatchdog()
+                return
+            }
+            if self.usingSavedPairKey || self.pairKeyAwaitingLiveValidation {
+                print("[AidexSensor] no-stream watchdog: no valid direct F003 with saved pair key — key-exchange failure")
+                self.handleKeyExchangeFailure(reason: "no-valid-direct-f003")
+                return
+            }
+            guard !self.noStreamRecoveryAttempted else {
+                print("[AidexSensor] no-stream watchdog: still no F003 after reconnect — waiting for the next cycle")
+                return
+            }
+            self.noStreamRecoveryAttempted = true
+            print("[AidexSensor] no-stream watchdog: no F003 within \(AidexTimeout.noStreamWatchdog / 1000)s of streaming start — reconnecting once")
+            self.statusMessage = "No data — reconnecting…"
+            self.notifySensorStateChange()
+            self.connectForce()
+        }
+        noStreamWatchdog = watchdog
+        bleQueue.asyncAfter(deadline: .now() + .milliseconds(Int(AidexTimeout.noStreamWatchdog)), execute: watchdog)
     }
 
     /// §24: key-exchange (saved- или fresh) не дал рабочую сессию.
@@ -1036,6 +1150,10 @@ public final class AidexSensor: NSObject, ObservableObject {
             // Already refreshed — go ahead immediately (reconnect path).
             executePostKeyCommands()
         }
+
+        // No-stream watchdog: если за 80 s после старта стриминга не придёт
+        // F003 — восстановление (saved-key → failure; иначе одноразовый reconnect).
+        scheduleNoStreamWatchdog()
     }
 
     // MARK: - F003 Handling

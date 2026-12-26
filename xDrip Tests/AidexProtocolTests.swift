@@ -180,6 +180,26 @@ final class AidexProtocolTests: XCTestCase {
         // Повторное чтение — уже по новому ключу
         XCTAssertEqual(vault.load("Vista-22222ABCDEF"), pairKey)
     }
+
+    // MARK: - Bootstrap policy (AiDexBootstrapStep)
+
+    func testBootstrapStepResolveCoversAllBranches() {
+        // X-серия (ключи не нужны) — connect при любом состоянии материала.
+        XCTAssertEqual(AiDexBootstrapStep.resolve(requiresKeys: false, hasKeys: false, bloodControlAvailable: false, hasCnSession: false), .connect)
+        // Ключи уже есть (материал или PAIR-vault) — connect.
+        XCTAssertEqual(AiDexBootstrapStep.resolve(requiresKeys: true, hasKeys: true, bloodControlAvailable: false, hasCnSession: false), .connect)
+        // F-серия без ключей: BloodControl приоритетнее CN-облака.
+        XCTAssertEqual(AiDexBootstrapStep.resolve(requiresKeys: true, hasKeys: false, bloodControlAvailable: true, hasCnSession: true), .fetchBloodControl)
+        // Нет BloodControl, но есть CN-сессия — fetchCN.
+        XCTAssertEqual(AiDexBootstrapStep.resolve(requiresKeys: true, hasKeys: false, bloodControlAvailable: false, hasCnSession: true), .fetchCN)
+        // Ни BloodControl, ни CN-сессии — нужен вход пользователя.
+        XCTAssertEqual(AiDexBootstrapStep.resolve(requiresKeys: true, hasKeys: false, bloodControlAvailable: false, hasCnSession: false), .signInRequired)
+        // user-action требуется только у signInRequired.
+        XCTAssertTrue(AiDexBootstrapStep.signInRequired.requiresUserAction)
+        XCTAssertFalse(AiDexBootstrapStep.connect.requiresUserAction)
+        XCTAssertFalse(AiDexBootstrapStep.fetchCN.requiresUserAction)
+        XCTAssertFalse(AiDexBootstrapStep.fetchBloodControl.requiresUserAction)
+    }
 }
 
 private final class InMemoryPairKeyStore: AiDexPairKeyVault.PairKeyStore {

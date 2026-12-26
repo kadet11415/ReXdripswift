@@ -90,6 +90,13 @@ enum AidexTimeout {
     static let bondingSettle: UInt64 = 500
     static let mtusettle: UInt64 = 200
 
+    // No-stream watchdog (Kotlin AiDexBleManager NO_STREAM_WATCHDOG_MS 1:1):
+    // ожидаемый live-интервал F003 60 s + grace 20 s = 80 s без F003 после
+    // старта стриминга → восстановление (saved-key → failure; иначе reconnect).
+    static let expectedLiveInterval: UInt64 = 60_000
+    static let expectedLiveGrace: UInt64 = 20_000
+    static let noStreamWatchdog: UInt64 = 80_000
+
     // Reconnect-ladder (Android Kotlin AiDexReconnect 1:1):
     // 1st attempt — base 2.5 s (adaptive bump ≤ 5 s), 2nd+ — fallback 5 s,
     // competing session — 20 s.

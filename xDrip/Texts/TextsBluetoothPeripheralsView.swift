@@ -169,6 +169,11 @@ class Texts_BluetoothPeripheralsView {
     static let cnSignedInMsg = NSLocalizedString("cnSignedInMsg", tableName: filename, bundle: Bundle.main, value: "Provisioned pairing keys can now be fetched from the CN cloud for F-series sensors.", comment: "")
     static let cnSignedOutMsg = NSLocalizedString("cnSignedOutMsg", tableName: filename, bundle: Bundle.main, value: "You will no longer fetch provisioned keys from the CN cloud automatically.", comment: "")
     static let cnPhoneInvalid = NSLocalizedString("cnPhoneInvalid", tableName: filename, bundle: Bundle.main, value: "Enter a valid mainland China phone number", comment: "")
+    static let cnFetchKeys = NSLocalizedString("cnFetchKeys", tableName: filename, bundle: Bundle.main, value: "Fetch keys from CN cloud", comment: "")
+    static let cnFetchKeysDetail = NSLocalizedString("cnFetchKeysDetail", tableName: filename, bundle: Bundle.main, value: "Ask the AiDEX CN cloud (getSnConfig) for this F-series sensor's provisioned pairing keys. Requires an active CN cloud sign-in.", comment: "")
+    static let cnKeysReceived = NSLocalizedString("cnKeysReceived", tableName: filename, bundle: Bundle.main, value: "CN cloud keys received", comment: "")
+    static let cnKeysReceivedMsg = NSLocalizedString("cnKeysReceivedMsg", tableName: filename, bundle: Bundle.main, value: "Sensor %@ now has provisioned pairing keys from the CN cloud, saved on this phone. Reconnect the sensor to apply them.", comment: "")
+    static let cnFetchKeysFailed = NSLocalizedString("cnFetchKeysFailed", tableName: filename, bundle: Bundle.main, value: "CN cloud request", comment: "")
 
     // MARK: - AiDEX BloodControl API (provisioned keys for F-series)
 

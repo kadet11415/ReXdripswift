@@ -427,10 +427,22 @@ extension AidexSensor: CBPeripheralDelegate {
             }
             if data.count < 16 {
                 if data.count == 1 && data[0] == 0x00 {
-                    statusMessage = keyExchange.usesProvisionedPairingMaterial
-                        ? "Pairing key material rejected by sensor"
-                        : "New sensor — no pairing challenge accepted"
-                    print("[AidexSensor] F001 challenge refused (single 0x00) — pairing key problem status")
+                    if keyExchange.usesProvisionedPairingMaterial {
+                        statusMessage = "Pairing key material rejected by sensor"
+                        print("[AidexSensor] F001 challenge refused (single 0x00) — provisioned material rejected")
+                    } else {
+                        // SN-challenge отклонён. Для F-серии это штатный кейс нового
+                        // сенсора (Aidex.md §6) — эскалируем: добыть provisioned-
+                        // материал (BloodControl → CN-облак) и повторить challenge
+                        // (один раз за соединение). X-серия — остаётся как было.
+                        print("[AidexSensor] F001 challenge refused (single 0x00) — escalating to provisioned keys")
+                        if let f001 {
+                            escalateRejectedPairChallenge(f001)
+                        } else {
+                            statusMessage = "New sensor — no pairing challenge accepted"
+                            notifySensorStateChange()
+                        }
+                    }
                 } else {
                     print("[AidexSensor] F001 response too short bytes=\(data.count)")
                 }
@@ -779,7 +791,7 @@ extension AidexSensor {
 
     /// Sends a didUpdateState snapshot to the delegate so CGMAidexTransmitter
     /// can pick up the latest sensorStartTimeMs, wearDays, and other metadata.
-    private func notifySensorStateChange() {
+    func notifySensorStateChange() {
         guard let delegate else { return }
         let snapshot = SensorSnapshot(
             serial: serial,
