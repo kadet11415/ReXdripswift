@@ -16,6 +16,7 @@ import os
 extension CGMOttaiTransmitter {
     // MARK: - login (Auth V2 / V3)
     func startAuth() {
+        NSLog("OTTAI-DEBUG-RAW auth: startAuth — reading device time")
         phase = .auth
         serverAuthHostBytes = nil
         serverAuthFlagBytes = nil
@@ -26,15 +27,18 @@ extension CGMOttaiTransmitter {
     func handleValue(uuid: String, value: [UInt8]) {
         switch uuid {
         case OttaiConstants.charCurrentTime:
+            NSLog("OTTAI-DEBUG-RAW auth: got device time len=%d", value.count)
             deviceTimeBytes = value
             authStep = .readDeviceParam
             readChar(OttaiConstants.charAuthDeviceParam)
         case OttaiConstants.charAuthDeviceParam:
+            NSLog("OTTAI-DEBUG-RAW auth: got device param len=%d", value.count)
             lastAuthDevHex = OttaiCrypto.bytesToHex(value)
             parseDeviceAuthParam(value)
             authStep = .readDeviceSign
             readChar(OttaiConstants.charAuthSign)
         case OttaiConstants.charAuthSign:
+            NSLog("OTTAI-DEBUG-RAW auth: got device sign len=%d", value.count)
             handleAuthSign(value)
         case OttaiConstants.charCgmInfoNotify:
             handleCgmInfo(value)
@@ -194,7 +198,16 @@ extension CGMOttaiTransmitter {
             return
         }
         guard let keys = authKeys, !keys.isEmpty else {
-            trace("cannot write auth parameter without stored auth keys", log: log, category: ConstantsLog.categoryCGMOttai, type: .error)
+            // Fresh sensor: no stored key to sign with. The param write still carries our ECDH
+            // public key so the sensor can decrypt the session; only the sign write (which needs
+            // a stored key) is skipped — the param ack derives the session instead.
+            let kp = OttaiBleAuth.generateKeyPair()
+            appKeyPair = kp
+            appTime3 = OttaiBleAuth.appTime3(deviceTimeBytes)
+            appIndex = 0
+            let param = OttaiBleAuth.appAuthParameter(selectedIndex: 0, time3: appTime3, pubX: kp.pubX, pubY: kp.pubY)
+            authStep = .writeAppParam
+            writeChar(OttaiConstants.charAuthAppParam, param)
             return
         }
         let kp = OttaiBleAuth.generateKeyPair()
@@ -214,7 +227,21 @@ extension CGMOttaiTransmitter {
                 writeChar(OttaiConstants.charAuthSign, serverFlag)
                 return
             }
-            guard let keys = authKeys, let kp = appKeyPair else { return }
+            guard let keys = authKeys, let kp = appKeyPair else {
+                // Fresh sensor: no stored key to sign with and no server material. The sign
+                // write only proves ownership to a sensor that already knows us, so skip it
+                // and derive the session straight from ECDH instead of stalling forever.
+                deriveLocalSessionForFreshSensor()
+                authStep = .done
+                guard !sessionKeyHex.isEmpty else {
+                    recoverAndReconnect("auth complete; session=FAILED — no session key derived")
+                    return
+                }
+                phase = .streaming
+                trace("auth complete; session ok (no-key local auth)", log: log, category: ConstantsLog.categoryCGMOttai, type: .info)
+                readChar(OttaiConstants.charCommand)
+                return
+            }
             let sign = OttaiBleAuth.authSignHex(authKeyHex: OttaiCrypto.bytesToHex(keys[appIndex]),
                                                 macHex: OttaiCrypto.bytesToHex(macBytes),
                                                 pubX: kp.pubX, pubY: kp.pubY, time3: appTime3)
@@ -278,4 +305,16 @@ extension CGMOttaiTransmitter {
         sessionKeyHex = OttaiBleAuth.deriveSessionKey(devPubX: devicePubX, devPubY: devicePubY, ourPrivate: kp.privateKey) ?? ""
         trace("session key derived len=%{public}@", log: log, category: ConstantsLog.categoryCGMOttai, type: .info, "\(sessionKeyHex.count)")
     }
+
+    /// Fresh sensors never receive stored keys or server material, so the ownership
+    /// writes are skipped. Derive the session key straight from ECDH so the synthetic
+    /// activation writes have something to encrypt with on this very connection.
+    func deriveLocalSessionForFreshSensor() {
+        if appKeyPair == nil {
+            guard !devicePubX.isEmpty, !devicePubY.isEmpty else { return }
+            appKeyPair = OttaiBleAuth.generateKeyPair()
+        }
+        deriveSession()
+    }
+
 }

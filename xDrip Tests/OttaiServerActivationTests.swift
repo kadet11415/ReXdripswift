@@ -149,13 +149,20 @@ final class OttaiServerActivationTests: XCTestCase {
         XCTAssertEqual(reader.invalidations, 2)
     }
 
-    func testThirtyDayCandidatesNeverExceedRequestedMaximumEvenWithLongCloudLifetime() {
-        for cloud in ([0, 14 * 86_400_000, 15 * 86_400_000, 45 * 86_400_000] as [Int64]) {
+    func testLongCloudLifetimeIsRequestedFirstUpToTheSanitizeCap() {
+        // Sub-ladder, in-ladder and unknown (0) cloud values keep the 30...15-day ladder in charge.
+        for cloud in ([0, 14 * 86_400_000, 15 * 86_400_000] as [Int64]) {
             let candidates = OttaiConstants.activationMaxActiveCandidatesMs(cloudActiveExpireMs: cloud)
             XCTAssertEqual(candidates.first, 30 * 86_400_000)
             XCTAssertTrue(candidates.allSatisfy { $0 <= 30 * 86_400_000 })
             XCTAssertEqual(Set(candidates).count, candidates.count)
         }
+        // NG semantics ported with OttaiCGMKit: a cloud lifetime longer than the ladder is
+        // requested FIRST (sanitizeActiveExpireMs caps it at 45 days), then the ladder, no doubles.
+        let candidates = OttaiConstants.activationMaxActiveCandidatesMs(cloudActiveExpireMs: 45 * 86_400_000)
+        XCTAssertEqual(candidates.first, 45 * 86_400_000)
+        XCTAssertTrue(candidates.allSatisfy { $0 <= 45 * 86_400_000 })
+        XCTAssertEqual(Set(candidates).count, candidates.count)
     }
 
     func testLifetimeWireDecoderPreservesMinuteIndicesAcrossSignedBoundary() throws {

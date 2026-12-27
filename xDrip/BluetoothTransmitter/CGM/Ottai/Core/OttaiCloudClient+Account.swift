@@ -278,9 +278,16 @@ extension OttaiCloudClient {
                 body: ["mac": canonical, "signature": signForProfile(profile, deviceId: deviceId, ts: ts, canonical)],
                 headers: headers(ts: ts, apiBase: apiBase, profileOverride: profile))
             let reply = preparationSend(request, send: send)
-            guard reply.failure == nil, let response = reply.body,
-                  let device = parseDeviceResp(response, requireKeyA: false),
-                  OttaiConstants.canonicalSensorId(device.mac) == canonical else {
+            let device = reply.body.flatMap { parseDeviceResp($0, requireKeyA: false) }
+            let macMatches = device.map { OttaiConstants.canonicalSensorId($0.mac) == canonical } ?? false
+            // AppDevice_OutOfProduceTime is a status: the sensor's produce-time window has passed.
+            // It is not a hard error. The firmware cmd byte is the authority on whether the sensor can
+            // still activate (JugglucoNG force-activates exactly this case), so a parsed device record
+            // must survive this code instead of failing the whole validation.
+            let outOfProduce = (reply.failure?.code ?? "").caseInsensitiveEquals(bizOutOfProduceTime)
+            trace("validateForSetup V3: %{public}@", log: log, category: ConstantsLog.categoryCGMOttai, type: .info,
+                  "sensor=\(canonical) outOfProduce=\(outOfProduce) parsedDevice=\(device != nil) macMatches=\(macMatches) keyAEmpty=\(device.map { $0.keyA.isEmpty } ?? true) firmware=\(device?.deviceVersion ?? "?")")
+            guard (reply.failure == nil || outOfProduce), let device = device, macMatches else {
                 if lastFailure == nil { lastFailure = CloudFailure(text: "The Global server returned no matching sensor metadata.", stage: "New sensor validation (V3)") }
                 return nil
             }

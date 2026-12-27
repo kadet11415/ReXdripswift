@@ -186,18 +186,25 @@ enum OttaiConstants {
         (value >= minActiveExpireMs && value <= maxActiveExpireMs) ? value : 0
     }
 
-    /// The lifetimes to try during activation, longest first.
+    /// The lifetimes to try during activation, longest first. Mirrors JugglucoNG
+    /// (OttaiConstants.activationMaxActiveCandidatesMs): a cloud-reported lifetime
+    /// longer than the 30-day ladder is requested FIRST (up to the 45-day sanitize
+    /// cap), then the 30...15-day ladder, then the cloud value for sub-ladder
+    /// durations. Duplicates removed, order kept.
     static func activationMaxActiveCandidatesMs(cloudActiveExpireMs: Int64) -> [Int64] {
         let cloudMs = sanitizeActiveExpireMs(cloudActiveExpireMs) > 0
             ? sanitizeActiveExpireMs(cloudActiveExpireMs)
             : defaultActiveExpireMs
         var candidates: [Int64] = []
+        if cloudMs > extendedLifetimeMs {
+            candidates.append(cloudMs)
+        }
         var days = extendedLifetimeDays
         while days >= 15 {
             candidates.append(days * 24 * 3600 * 1000)
             days -= 1
         }
-        candidates.append(min(cloudMs, extendedLifetimeMs))
+        candidates.append(cloudMs)
         // remove doubles, keep the order
         var seen = Set<Int64>()
         return candidates.filter { seen.insert($0).inserted }
@@ -219,6 +226,67 @@ enum OttaiConstants {
         explicitlyRequested && commandNeedsActivation(commandStatus)
     }
 
+    // MARK: - Ended-sensor recovery & activation ad probing (JugglucoNG parity)
+
+    /// An ended sensor (cmd==4) can be re-armed while still inside its managed
+    /// lifetime: now >= activeTime and now < activeTime + EXTENDED_LIFETIME.
+    /// Ported from JugglucoNG OttaiConstants.shouldAttemptEndedSensorRecovery.
+    static func shouldAttemptEndedSensorRecovery(commandStatus: Int, activeTimeMs: Int64, nowMs: Int64) -> Bool {
+        commandStatus == 4 &&
+            activeTimeMs > 0 &&
+            nowMs >= activeTimeMs &&
+            nowMs < activeTimeMs + extendedLifetimeMs
+    }
+
+    /// Rescan only while the command state is still unknown. Ported from
+    /// JugglucoNG OttaiConstants.shouldRescanPendingSetupActivation.
+    static func shouldRescanPendingSetupActivation(commandStatus: Int, explicitlyRequested: Bool) -> Bool {
+        commandStatus < 0 && explicitlyRequested
+    }
+
+    /// How long a freshly armed candidate scan insists on the sensor's own address before
+    /// the name-only fallback is allowed to admit anything else. The fallback exists for
+    /// the address-changed case, but the scanner stops on the first hit, so every stranger
+    /// it admits costs a whole connect/discover/auth cycle and another scan restart before
+    /// the real sensor can be seen. Ported from JugglucoNG ACTIVATION_EXACT_ONLY_WINDOW_MS.
+    static let activationExactOnlyWindowMs: Int64 = 15_000
+
+    static func isActivationExactOnlyWindowOpen(discoveryStartedAtMs: Int64, nowMs: Int64) -> Bool {
+        discoveryStartedAtMs > 0 && nowMs - discoveryStartedAtMs < activationExactOnlyWindowMs
+    }
+
+    /// Which advertisements the activation recovery scan may connect to. A Chinese sensor
+    /// can resume advertising under a different BLE address after NFC wake; only admit that
+    /// address while an activation recovery scan is already armed. allowNameMatch governs
+    /// the name-only fallback (any name containing "ottai") — callers must disable it once
+    /// the sensor's own address is known stable (already activated), or the transport
+    /// retargets at every neighbouring Ottai in turn, each failing the auth-signature check.
+    /// Ported from JugglucoNG OttaiConstants.shouldProbeActivationAdvertisement.
+    static func shouldProbeActivationAdvertisement(
+        discoveryPending: Bool,
+        scannedAddress: String?,
+        expectedAddress: String?,
+        advertisedName: String?,
+        rejectedAddresses: Set<String> = [],
+        allowNameMatch: Bool = true,
+        exactOnlyWindowOpen: Bool = false
+    ) -> Bool {
+        if !discoveryPending { return false }
+        guard let scanned = normalizeBleAddress(scannedAddress, allowPlain: false) else { return false }
+        for rejected in rejectedAddresses {
+            if let r = normalizeBleAddress(rejected, allowPlain: false),
+               r.caseInsensitiveCompare(scanned) == .orderedSame {
+                return false
+            }
+        }
+        if let expected = normalizeBleAddress(expectedAddress, allowPlain: false),
+           expected.caseInsensitiveCompare(scanned) == .orderedSame {
+            return true
+        }
+        if !allowNameMatch || exactOnlyWindowOpen { return false }
+        return advertisedName?.trimmingCharacters(in: .whitespaces).lowercased().contains("ottai") == true
+    }
+
     // MARK: - Warmup
 
     static let defaultReadingIntervalMinutes = 1
@@ -236,4 +304,31 @@ enum OttaiConstants {
         return activationStartMs > 0 && sampleMs > 0 && sampleMs - activationStartMs < period
     }
 
+}
+
+
+// MARK: - Region / identity formalization
+
+/// Single source of truth for the identity strings (appName, packageName,
+/// versionName, versionCode) that go on the wire for each Ottai / Syai region
+/// and session profile. Values are byte-identical to the vendor apps' traffic;
+/// this formalization only centralizes where they live (the SyaiRegion pattern).
+enum OttaiIdentity {
+    struct Wire {
+        let appName: String
+        let packageName: String
+        let versionName: String
+        let versionCode: String
+    }
+
+    /// Ottai China phone app (api.ottai.com, phone + SMS login).
+    static let chinaPhone = Wire(appName: "ottai", packageName: "com.ottai.tag", versionName: "1.55.0", versionCode: "263121")
+    /// Watch identity used by the WATCH session-profile headers.
+    static let watch = Wire(appName: "ottai-watch", packageName: "com.ottai.tag.watch", versionName: "1.1.0", versionCode: "244301")
+    /// Current Global phone session (ottai / com.ottai.seas).
+    static let globalPhone = Wire(appName: "ottai", packageName: "com.ottai.seas", versionName: "1.1.0", versionCode: "244301")
+    /// Legacy Global phone session (ottai-seas / com.ottai.seas).
+    static let globalPhoneLegacy = Wire(appName: "ottai-seas", packageName: "com.ottai.seas", versionName: "1.38.0", versionCode: "261721")
+    /// CN secure-transport route override (versionName/versionCode on the CN route).
+    static let cnSecureTransport = Wire(appName: "ottai", packageName: "com.ottai.tag", versionName: "1.63.0", versionCode: "264122")
 }

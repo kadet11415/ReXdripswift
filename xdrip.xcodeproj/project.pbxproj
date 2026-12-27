@@ -411,6 +411,7 @@
 		4F2600013002000200000001 /* SensorNoisePersistenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F2600113002000200000001 /* SensorNoisePersistenceTests.swift */; };
 		4F2600013002000200000097 /* OttaiSyaiClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F2600113002000200000097 /* OttaiSyaiClient.swift */; };
 		4F2600013002000200000098 /* OttaiServerActivationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F2600113002000200000098 /* OttaiServerActivationTests.swift */; };
+		D22C2775ADFF4A43892CFB5C /* OttaiLifetimeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ECA5AAD32F7432EB3D6AF7C /* OttaiLifetimeTests.swift */; };
 		4F2600013002000200000099 /* OttaiStartupBackfillTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F2600113002000200000099 /* OttaiStartupBackfillTests.swift */; };
 		4F2600023002000200000001 /* SensorHealthIssueManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F2600123002000200000001 /* SensorHealthIssueManagerTests.swift */; };
 		4F2700123003000100000001 /* LiveActivitySettingsPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F2700113003000100000001 /* LiveActivitySettingsPreview.swift */; };
@@ -1640,6 +1641,7 @@
 		4F2600113002000200000001 /* SensorNoisePersistenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensorNoisePersistenceTests.swift; sourceTree = "<group>"; };
 		4F2600113002000200000097 /* OttaiSyaiClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OttaiSyaiClient.swift; sourceTree = "<group>"; };
 		4F2600113002000200000098 /* OttaiServerActivationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OttaiServerActivationTests.swift; sourceTree = "<group>"; };
+		2ECA5AAD32F7432EB3D6AF7C /* OttaiLifetimeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OttaiLifetimeTests.swift; sourceTree = "<group>"; };
 		4F2600113002000200000099 /* OttaiStartupBackfillTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OttaiStartupBackfillTests.swift; sourceTree = "<group>"; };
 		4F2600123002000200000001 /* SensorHealthIssueManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensorHealthIssueManagerTests.swift; sourceTree = "<group>"; };
 		4F2600133002000200000001 /* xdripTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = xdripTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -3340,6 +3342,7 @@
 				4F2600113002000200000001 /* SensorNoisePersistenceTests.swift */,
 				4F2600113002000200000099 /* OttaiStartupBackfillTests.swift */,
 				4F2600113002000200000098 /* OttaiServerActivationTests.swift */,
+				2ECA5AAD32F7432EB3D6AF7C /* OttaiLifetimeTests.swift */,
 				5D6A58C487D651B14EAA0611 /* OttaiGlobalLoginTests.swift */,
 				A7B8C9D0E1F2345678901234 /* OttaiRegionTests.swift */,
 				7A8B9C0D1E2F3A4B5C6D7E8F /* OttaiSecretsTests.swift */,
@@ -5534,6 +5537,7 @@
 				4F2600013002000200000001 /* SensorNoisePersistenceTests.swift in Sources */,
 				4F2600013002000200000099 /* OttaiStartupBackfillTests.swift in Sources */,
 				4F2600013002000200000098 /* OttaiServerActivationTests.swift in Sources */,
+				D22C2775ADFF4A43892CFB5C /* OttaiLifetimeTests.swift in Sources */,
 				377EBC0A484BFC8EA77C623C /* CareLinkTests.swift in Sources */,
 				0A51F9C534B04BD682E1EF4D /* TherapyMetricsTests.swift in Sources */,
 				FD21BFADEF60DD266BF89CCF /* Libre3AESCCMTests.swift in Sources */,

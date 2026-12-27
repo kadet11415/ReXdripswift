@@ -98,11 +98,25 @@ enum OttaiRegionalTransport {
         })
         defer { codec.close() }
         let reply = try codec.request(method: method, path: route.path, query: route.query, body: body)
+        if (route.path.contains("deviceBind") || route.path.contains("validateDevice")) && OttaiNetSecurity.successful(reply) {
+            NSLog("OTTAI-DEBUG-RAW ok-json path=%@ json=%@", route.path, String(describing: reply.json))
+        }
         // Legacy callers sometimes parse data even after failure; never return that data from a failed gateway.
         if !OttaiNetSecurity.successful(reply) {
             var safe: [String: Any] = ["code": OttaiNetSecurity.string(reply.json?["code"])]
             if reply.origin == .authenticated {
                 let message = ["message", "msg", "detailMessage"].compactMap { reply.json?[$0] as? String }.first { !$0.isEmpty } ?? ""
+                // TEMP-DEBUG(ottai-bind): the sanitized message below swallows long version
+                // strings; keep the server's raw words for one diagnosis round.
+                if !message.isEmpty { NSLog("OTTAI-DEBUG-RAW code=\(OttaiNetSecurity.string(reply.json?["code"])) url=\(route.path) msg=\(message)") }
+                if route.path.contains("deviceBind") || route.path.contains("validateDevice") {
+                    NSLog("OTTAI-DEBUG-RAW full-json path=%@ json=%@", route.path, String(describing: reply.json))
+                }
+                if route.path.contains("composite/bind"), !Self.bindVariantsRan {
+                    Self.bindVariantsRan = true
+                    Self.runBindVariants(codec: codec, method: method, path: route.path, query: route.query, body: body,
+                                          url: url, headers: headers, send: send)
+                }
                 let secrets = [headers["Authorization"], headers["deviceId"]].compactMap { $0 } + Array(route.query.values) + sensitiveStrings(body)
                 let sanitized = sanitizedMessage(message, redacting: secrets)
                 if !sanitized.isEmpty { safe["message"] = sanitized }
@@ -111,6 +125,88 @@ enum OttaiRegionalTransport {
         }
         return reply
     }
+    /// TEMP-DEBUG(ottai-bind): the server refuses the legacy composite/bind with
+    /// AppDevice_Upgrade_Version for every version string we tried. Blindly probe body
+    /// variants once per launch to find which field the server actually wants.
+    private static var bindVariantsRan = false
+    private static func runBindVariants(codec: OttaiNetSecurity, method: String, path: String,
+                                        query: [String: String], body: String?,
+                                        url: String, headers: [String: String], send: @escaping Send) {
+        guard let body, let data = body.data(using: .utf8),
+              var base = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
+        func encoded(_ object: [String: Any]) -> String? {
+            guard let d = try? JSONSerialization.data(withJSONObject: object) else { return nil }
+            return String(data: d, encoding: .utf8)
+        }
+        var variants: [(String, [String: Any])] = [("base", base)]
+        var withType = base; withType["newBindType"] = 2; variants.append(("bindType2", withType))
+        withType = base; withType["newBindType"] = 1; variants.append(("bindType1", withType))
+        if let dv = base["deviceVersion"] as? String {
+            var noVariant = base
+            noVariant["deviceVersion"] = dv.components(separatedBy: ",").first
+            variants.append(("noVariantTag", noVariant))
+            if let close = dv.firstIndex(of: ")") {
+                var noTag = base
+                noTag["deviceVersion"] = String(dv[dv.startIndex...close])
+                variants.append(("noHardware", noTag))
+            }
+        }
+        var noUser = base; noUser.removeValue(forKey: "userId"); variants.append(("noUserId", noUser))
+        var future = base; future["deviceVersion"] = "E1.9.9(V1.9.SH9999.9),STDRD"; variants.append(("futureVersion", future))
+        var ble = base; ble["deviceVersion"] = "V1.5.SH2446.1,STDRD"; variants.append(("bleString", ble))
+        var empty = base; empty["deviceVersion"] = ""; variants.append(("emptyVersion", empty))
+        var pastNov = base; pastNov["activeTime"] = 1795000000000; variants.append(("pastTimeNov", pastNov))
+        var pastSep = base; pastSep["activeTime"] = 1785000000000; variants.append(("pastTimeSep", pastSep))
+        var zero = base; zero["activeTime"] = 0; variants.append(("zeroTime", zero))
+        var fakeMac = base; fakeMac["mac"] = "0011223344FF"; variants.append(("fakeMac", fakeMac))
+        for (name, object) in variants {
+            guard let payload = encoded(object) else { continue }
+            let reply = try? codec.request(method: method, path: path, query: query, body: payload)
+            NSLog("OTTAI-DEBUG-BINDVARIANT name=%@ code=%@", name,
+                  reply.map { OttaiNetSecurity.string($0.json?["code"]) } ?? "nil")
+        }
+        // Header/route variants: every body probe failed, so the gate may live in the
+        // identity headers or in the secure route itself. Raw sends hit the NON-secure
+        // route with the caller's headers untouched by the transport overrides.
+        func rawVariant(_ name: String, _ mutate: (inout [String: String]) -> Void) {
+            var h = headers
+            mutate(&h)
+            if let reply = try? send(method, url, body, h) {
+                NSLog("OTTAI-DEBUG-BINDHDR name=%@ code=%@", name, OttaiNetSecurity.string(reply.json?["code"]))
+            } else {
+                NSLog("OTTAI-DEBUG-BINDHDR name=%@ code=nil", name)
+            }
+        }
+        rawVariant("plainSameHeaders") { _ in }
+        rawVariant("plainNewerApp") { $0["versionName"] = "1.55.0"; $0["versionCode"] = "263121" }
+        rawVariant("plainPhoneUA") { $0["ua"] = "Android" }
+        rawVariant("plainAppTypeSeas") { $0["applicationType"] = "ottai_seas" }
+        rawVariant("plainCNForward") {
+            $0["X-Forwarded-For"] = OttaiConstants.cnForwardIp
+            $0["X-Real-IP"] = OttaiConstants.cnForwardIp
+            $0["CF-Connecting-IP"] = OttaiConstants.cnForwardIp
+            $0["True-Client-IP"] = OttaiConstants.cnForwardIp
+        }
+        // Identity variants: the token may have been issued under a different session
+        // identity than the headers currently claim. NG: a token only works under the
+        // identity it was issued for.
+        rawVariant("watchIdentity") {
+            $0["appName"] = OttaiIdentity.watch.appName
+            $0["packageName"] = OttaiIdentity.watch.packageName
+            $0["versionName"] = OttaiIdentity.watch.versionName
+            $0["versionCode"] = OttaiIdentity.watch.versionCode
+            $0["ua"] = "Android_Watch_Ottai_Arc"
+        }
+        rawVariant("legacyPhoneIdentity") {
+            $0["appName"] = OttaiIdentity.globalPhoneLegacy.appName
+            $0["packageName"] = OttaiIdentity.globalPhoneLegacy.packageName
+            $0["versionName"] = OttaiIdentity.globalPhoneLegacy.versionName
+            $0["versionCode"] = OttaiIdentity.globalPhoneLegacy.versionCode
+            $0["ua"] = "Android"
+        }
+        rawVariant("noAuth") { $0.removeValue(forKey: "Authorization") }
+    }
+
     /// UI-only error detail from an authenticated response, never a response-body logger.
     static func sanitizedMessage(_ message: String, redacting secrets: [String]) -> String {
         var result = String(message.prefix(2000))

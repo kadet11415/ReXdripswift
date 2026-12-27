@@ -118,10 +118,19 @@ extension OttaiCloudClient {
         if canonical.isEmpty || !isCurrent() { return .failed }
         func preparationAllowsFetch() -> Bool {
             guard OttaiRegistry.hasPreparationCheckpoint(canonical) else { return true }
-            guard let preparation = OttaiRegistry.loadPreparationCheckpoint(canonical),
-                  preparation.apiBase == context.apiBase, preparation.userID == context.userId,
-                  preparation.confirmedStartMs > 0 else {
-                lastFailure = CloudFailure(text: "This sensor has unfinished preparation. Resume Start / activate sensor using its original account; cloud linking does not confirm physical activation.")
+            // A checkpoint that will not load is garbage — never block the fetch on it.
+            guard let preparation = OttaiRegistry.loadPreparationCheckpoint(canonical) else { return true }
+            trace("preparation checkpoint: %{public}@", log: log, category: ConstantsLog.categoryCGMOttai, type: .info,
+                  "sensor=\(canonical) confirmedStartMs=\(preparation.confirmedStartMs) cpApi=\(preparation.apiBase) cpUser=\(preparation.userID) ctxApi=\(context.apiBase) ctxUser=\(context.userId)")
+            // confirmedStartMs > 0 means this preparation physically activated the sensor, so it is
+            // authoritative: a fetch from a different account/region must not clobber it. An
+            // unconfirmed preparation (confirmedStartMs == 0) is only intent — the sensor was never
+            // physically activated — so it must never block the fetch. Otherwise the cloud V3
+            // bootstrap that resumes the activation can never run: fetch blocked -> bootstrapPending
+            // never set -> entry mode .blocked -> activation never starts to confirm the checkpoint.
+            if preparation.confirmedStartMs > 0,
+               preparation.apiBase != context.apiBase || preparation.userID != context.userId {
+                lastFailure = CloudFailure(text: "This sensor is prepared and confirmed for another account or region. Resume Start using its original account; cloud linking does not confirm physical activation.")
                 return false
             }
             return true
@@ -194,6 +203,22 @@ extension OttaiCloudClient {
                 lastFailure = nil
                 return .readyForServerActivation
             }
+        }
+        // AppDevice_OutOfProduceTime: the server's produce-time window for this sensor has passed.
+        // That is a status, not a verdict: the firmware cmd byte decides whether the sensor can still
+        // activate (JugglucoNG force-activates exactly this case). For a fresh sensor with no stored
+        // materials and nothing bound, arm the server-assisted activation instead of failing, so the
+        // BLE cmd-byte gate gets to make the call. This also covers the case where the expired
+        // validation response carried no device record at all.
+        if (lastFailure?.code ?? "").caseInsensitiveEquals(bizOutOfProduceTime),
+           OttaiRegistry.loadPendingBind(canonical) == 0,
+           boundSensorMaterials(canonical) == nil,
+           !materialsReadyForSetup(OttaiRegistry.loadMaterials(sensorId: canonical), apiBase: context.apiBase, profile: activeProfile(context.apiBase)) {
+            trace("fetch: OutOfProduceTime on fresh sensor; deferring to BLE cmd-byte gate: %{public}@", log: log, category: ConstantsLog.categoryCGMOttai, type: .info, "sensor=\(canonical)")
+            OttaiRegistry.setV3CredentialBootstrapPending(canonical, true)
+            OttaiRegistry.setActivationAttempted(canonical, false)
+            lastFailure = nil
+            return .readyForServerActivation
         }
         remember()
 

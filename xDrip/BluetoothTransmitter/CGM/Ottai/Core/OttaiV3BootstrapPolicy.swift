@@ -379,7 +379,9 @@ struct OttaiLifetimeIntent: Codable, Equatable {
 /// durable before POST; a saved key alone cannot skip incomplete factory writes.
 struct OttaiPreparationCheckpoint: Codable, Equatable {
     let sensorID: String
-    let bluetoothID: String
+    /// Var: an intent-only (unconfirmed) checkpoint may be repaired in place when the
+    /// peripheral re-pairs under a new CB identifier (see startSensor).
+    var bluetoothID: String
     let apiBase: String
     let userID: String
     let authorizedAtMs: Int64
@@ -389,6 +391,10 @@ struct OttaiPreparationCheckpoint: Codable, Equatable {
     var storedMaterials = false
     var factoryComplete = false
     var confirmedStartMs: Int64 = 0
+    /// Set when the server refused the bind for every client and the sensor is being
+    /// activated locally (duration+rtc+activate with factory calibration). Optional so
+    /// checkpoints saved before this field still decode.
+    var syntheticActivation: Bool?
 
     func matches(sensorID: String, bluetoothID: String, account: OttaiAccountContext) -> Bool {
         self.sensorID == OttaiConstants.canonicalSensorId(sensorID)
@@ -433,6 +439,29 @@ enum OttaiServerAuthRecovery: Equatable {
     case stop
     case retryConnection
     case scanNextSensor
+}
+
+/// Which cloud activation path the currently connected sensor should take. NG and the
+/// kit both branch on the cloud verdict: a working Active Auth handshake means the V3
+/// route (verify -> server material writes -> bindV3); an expired produce-time window
+/// (verify/bindV3 refuse the handshake with OutOfProduceTime / AlreadyUsed /
+/// DEVICE_AUTH_ILLEGAL_ERROR) means the unsigned legacy composite/bind with the LIVE
+/// firmware, exactly the NG `bindForMaterials` recovery; stored keyA skips the cloud.
+enum OttaiActivationRoute: Equatable {
+    case v3ServerAssisted
+    case legacyBindProvisioning
+    case storedMaterials
+
+    static func resolve(verifyFailureCode: String?, hasAuthKeys: Bool) -> OttaiActivationRoute {
+        if hasAuthKeys { return .storedMaterials }
+        if let code = verifyFailureCode,
+           code.caseInsensitiveEquals(OttaiCloudClient.bizOutOfProduceTime)
+            || code.caseInsensitiveEquals("AppDevice_AlreadyUsed")
+            || code.caseInsensitiveEquals("secure_exchange_Error") {
+            return .legacyBindProvisioning
+        }
+        return .v3ServerAssisted
+    }
 }
 
 /// An old sensor can advertise the same name as the replacement. Its challenge

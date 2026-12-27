@@ -234,6 +234,13 @@ class BluetoothTransmitter: NSObject, CBCentralManagerDelegate, CBPeripheralDele
     private var connectionSetupTimeoutAttemptID: Int?
     private var nextConnectionSetupTimeoutAttemptID = 0
 
+    /// Set when startScanning was called before this central powered on. A freshly
+    /// created transmitter (e.g. rebuildTransmitter on Start) creates its
+    /// CBCentralManager milliseconds before connect(); the state is still .unknown
+    /// then and the scan would be dropped. didUpdateState(.poweredOn) retries it —
+    /// otherwise the transmitter sits idle forever with a pending connect request.
+    private var scanPendingPowerOn = false
+
     /// de-dup state for connection log spam
     private var lastConnectLogAt: Date = .distantPast
     private var lastConnectLogName: String? = nil
@@ -467,8 +474,9 @@ class BluetoothTransmitter: NSObject, CBCentralManagerDelegate, CBPeripheralDele
                 }
                 switch centralManager.state {
                 case .poweredOn:
-                    
+
                     trace("in startScanning, state is poweredOn", log: log, category: ConstantsLog.categoryBlueToothTransmitter, type: .info, troubleshooting: .detailed(.bluetooth(.scanning)))
+                    scanPendingPowerOn = false
                     centralManager.scanForPeripherals(withServices: services, options: scanOptions())
                     returnValue = .success
                     
@@ -478,8 +486,9 @@ class BluetoothTransmitter: NSObject, CBCentralManagerDelegate, CBPeripheralDele
                     return .poweredOff
                 
                 case .unknown:
-                    
+
                     trace("in startScanning, state is unknown", log: log, category: ConstantsLog.categoryBlueToothTransmitter, type: .error)
+                    scanPendingPowerOn = true
                     return .unknown
                     
                 case .unauthorized:
@@ -900,7 +909,12 @@ class BluetoothTransmitter: NSObject, CBCentralManagerDelegate, CBPeripheralDele
                 
                 /// try to connect to device to which connection was successfully done previously, this attempt is done by callling retrievePeripherals(central)
                 _ = retrievePeripherals(central)
-                
+            } else if scanPendingPowerOn {
+                /// A connect() arrived before the central powered on (fresh transmitter
+                /// rebuilt on Start). Honor the pending scan request now.
+                trace("in centralManagerDidUpdateState, poweredOn, retrying pending scan request", log: log, category: ConstantsLog.categoryBlueToothTransmitter, type: .info)
+                scanPendingPowerOn = false
+                _ = startScanning()
             }
         }
         
@@ -1002,8 +1016,10 @@ class BluetoothTransmitter: NSObject, CBCentralManagerDelegate, CBPeripheralDele
         timeStampLastStatusUpdate = Date()
         
         if let error = error {
+            NSLog("OTTAI-DEBUG-RAW didWriteValueFor %@ ERROR=%@", String(describing: characteristic.uuid), error.localizedDescription)
             trace("in didWriteValueFor, characteristic %{public}@, error =  %{public}@", log: log, category: ConstantsLog.categoryBlueToothTransmitter, type: .error, String(describing: characteristic.uuid), error.localizedDescription)
         } else {
+            NSLog("OTTAI-DEBUG-RAW didWriteValueFor %@ OK", String(describing: characteristic.uuid))
             trace("in didWriteValueFor, characteristic %{public}@", log: log, category: ConstantsLog.categoryBlueToothTransmitter, type: .info, String(describing: characteristic.uuid))
         }
     }

@@ -120,13 +120,28 @@ extension CGMOttaiTransmitter {
 
     func onServicesDiscovered() {
         authKeys = materials.authKeys
-        switch ottaiAuthEntryMode(
-            hasAuthKeys: authKeys != nil,
-            pendingBind: OttaiRegistry.loadPendingBind(sensorId) > 0,
-            bootstrapPending: OttaiRegistry.isV3CredentialBootstrapPending(sensorId),
-            sessionAvailable: OttaiCloudClient.isSignedIn,
-            activationRequested: activationRequested && activationContextIsCurrent()
-        ) {
+        let hasAuthKeys = authKeys != nil
+        let pendingBind = OttaiRegistry.loadPendingBind(sensorId) > 0
+        let bootstrapPending = OttaiRegistry.isV3CredentialBootstrapPending(sensorId)
+        let sessionAvailable = OttaiCloudClient.isSignedIn
+        let activationRequestedNow = (activationRequested && activationContextIsCurrent())
+            // A synthetic activation is a durable intent (checkpoint flag). If a connection
+            // ends mid-chain (the sensor reboots after the RTC write), the in-memory request
+            // is lost and commandStatus reads -1; the stored flag must resume the chain on
+            // the next connection while activation is still unconfirmed.
+            || (syntheticActivationStored && !activationHasStarted)
+        let mode = ottaiAuthEntryMode(
+            hasAuthKeys: hasAuthKeys,
+            pendingBind: pendingBind,
+            bootstrapPending: bootstrapPending,
+            sessionAvailable: sessionAvailable,
+            activationRequested: activationRequestedNow
+        )
+        // Diagnostics: the old `.blocked` line was a black box. Print every gate input so the
+        // console shows exactly which condition keeps a new sensor from activating.
+        trace("entry-mode gate: %{public}@", log: log, category: ConstantsLog.categoryCGMOttai, type: .info,
+              "sensor=\(sensorId) hasAuthKeys=\(hasAuthKeys) pendingBind=\(pendingBind) bootstrapPending=\(bootstrapPending) session=\(sessionAvailable) activationReq=\(activationRequestedNow) mode=\(mode)")
+        switch mode {
         case .storedMaterialAuth:
             phase = .enablingNotify
             // order: history, live, cgm-info
@@ -161,6 +176,7 @@ extension CGMOttaiTransmitter {
         let previous = commandStatus
         commandStatus = status
         OttaiRegistry.saveSensorStatus(sensorId, status)
+        NSLog("OTTAI-DEBUG-RAW cmd status=%d", status)
         trace("cmd/activation status=%{public}d (official: 3=activated, <3=needs activation)", log: log, category: ConstantsLog.categoryCGMOttai, type: .info, status)
         if status < 0 { return }
         if OttaiConstants.commandNeedsActivation(status) {
@@ -224,11 +240,27 @@ extension CGMOttaiTransmitter {
             actStep = .none
             pendingActivation = false
             activationRequested = false
+            forceRearmRequested = false
             globalActivationWrites.removeAll()
             // activationCommandSentAtMs is kept on purpose (same as the Kotlin): it is the
             // warmup anchor for a sensor we just started, until the real start is confirmed.
             if previous >= 4 { trace("ended-sensor recovery accepted; normal streaming restored", log: log, category: ConstantsLog.categoryCGMOttai, type: .info) }
             if previous != 3 { startStreamingAfterCommandStatus() }
+            return
+        }
+        // NG parity: requestForceActivation re-arms an ended/expired (cmd>3) sensor when the
+        // user explicitly requested activation and we hold the session key to write with.
+        // The legacy "the user needs a new sensor" stance stays for everything else.
+        if status >= 4, activationRequested, activationContextIsCurrent(), !sessionKeyHex.isEmpty,
+           activationCommandSentAtMs == 0 {
+            forceRearmRequested = true
+            // The cmd>=3 read above re-persisted activationStarted; a force re-arm is a fresh
+            // intent, so the !activationHasStarted guards must see a clean slate.
+            OttaiRegistry.clearActivationStarted(sensorId)
+            activationRequested = false
+            trace("force re-arm: ended sensor cmd=%{public}d — writing activation frames like NG requestForceActivation",
+                  log: log, category: ConstantsLog.categoryCGMOttai, type: .info, status)
+            afterDelay(0.25) { [weak self] in self?.requestActivationWithRediscovery() }
             return
         }
         // 4 or more = the sensor has ended. We do not try to restart it: the sensor refused
@@ -709,7 +741,9 @@ extension CGMOttaiTransmitter {
             trace("write skipped: characteristic %{public}@ not discovered", log: log, category: ConstantsLog.categoryCGMOttai, type: .error, String(characteristic.prefix(8)))
             return false
         }
-        return writeDataToPeripheral(data: Data(value), characteristicToWriteTo: ch, type: .withResponse)
+        let issued = writeDataToPeripheral(data: Data(value), characteristicToWriteTo: ch, type: .withResponse)
+        NSLog("OTTAI-DEBUG-RAW writeChar %@ len=%d issued=%d props=%d", String(characteristic.prefix(8)), value.count, issued, ch.properties.rawValue)
+        return issued
     }
 
     /// File-local protocol seams. Tests supply a transport only; all advancement,

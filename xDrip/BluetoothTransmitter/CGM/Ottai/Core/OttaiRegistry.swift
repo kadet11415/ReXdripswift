@@ -416,6 +416,10 @@ enum OttaiRegistry {
         setActivationAttempted(id, false)
     }
 
+    static func clearActivationStarted(_ id: String) {
+        d.removeObject(forKey: K.activationStartedPrefix + canonical(id))
+    }
+
     static func sensorStatus(_ id: String) -> Int {
         (d.object(forKey: K.sensorStatusPrefix + canonical(id)) as? Int) ?? -1
     }

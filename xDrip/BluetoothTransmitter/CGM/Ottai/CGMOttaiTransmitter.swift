@@ -159,6 +159,15 @@ final class CGMOttaiTransmitter: BluetoothTransmitter, CGMTransmitter {
     var rediscoveredServices = Set<CBUUID>()
     /// How many services the sensor reported in the re-discovery before activation.
     var expectedRediscoveryCount = 0
+    /// Cloud activation path chosen for the sensor currently being prepared/activated.
+    var activationRoute: OttaiActivationRoute = .v3ServerAssisted
+    /// NG `requestForceActivation` parity: an explicit Start on an authenticated ended/
+    /// expired sensor (cmd>=4) may write the activation frames anyway.
+    var forceRearmRequested = false
+    /// The server refuses this sensor's bind for every body/header variant (expired produce
+    /// window; the official app agrees). Activate locally instead: default duration, the
+    /// sensor's factory calibration, no coefficients write. See beginLocalSyntheticActivation.
+    var localSyntheticActivation = false
     var activationConfirmAttempt = 0
 
     /// The three services the normal (streaming) connection needs.
@@ -352,7 +361,7 @@ final class CGMOttaiTransmitter: BluetoothTransmitter, CGMTransmitter {
         if let a = storedAddress, !a.isEmpty {
             newAddressAndName = .alreadyConnectedBefore(address: a, name: name)
         } else {
-            newAddressAndName = .notYetConnected(expectedName: nil)
+            newAddressAndName = .notYetConnected(expectedName: "Ottai")
         }
 
         super.init(addressAndName: newAddressAndName,
@@ -410,13 +419,34 @@ final class CGMOttaiTransmitter: BluetoothTransmitter, CGMTransmitter {
                 trace("activation is already in progress", log: self.log, category: ConstantsLog.categoryCGMOttai, type: .info)
                 return
             }
-            if self.commandStatus == 3 || self.activationHasStarted {
-                trace("activation refused: this sensor has already started", log: self.log, category: ConstantsLog.categoryCGMOttai, type: .error)
-                return
-            }
-            if self.commandStatus >= 4 {
-                trace("activation refused — the sensor has ended (cmd=%{public}d) and cannot be started again", log: self.log, category: ConstantsLog.categoryCGMOttai, type: .error, self.commandStatus)
-                return
+            // A new Start evaluates a (possibly different) sensor: forget the previous
+            // cloud-route choice until the router picks one for this sensor.
+            self.activationRoute = .v3ServerAssisted
+            // NG parity: an ended sensor (cmd>=4) may be re-armed while still inside its
+            // managed lifetime (activeTime + EXTENDED_LIFETIME). Outside that window — or
+            // for a running/started sensor — the refusal guards below apply.
+            let endedRecoverable = self.commandStatus >= 4
+                && OttaiConstants.shouldAttemptEndedSensorRecovery(
+                    commandStatus: self.commandStatus,
+                    activeTimeMs: self.materials.activeTimeMs,
+                    nowMs: self.nowMs())
+            if !endedRecoverable {
+                // The persisted activationStarted flag is advisory — it is set by ANY cmd>=3
+                // read (including a pre-auth placeholder). It must not block a sensor with no
+                // durable activation evidence (NG never consults a persisted started flag).
+                let durableEvidence = self.authKeys != nil
+                    || OttaiRegistry.loadPendingBind(sensorId) > 0
+                    || OttaiRegistry.loadActivationCheckpoint(sensorId)?.confirmed == true
+                if self.commandStatus == 3 || (self.activationHasStarted && durableEvidence) {
+                    trace("activation refused: this sensor has already started", log: self.log, category: ConstantsLog.categoryCGMOttai, type: .error)
+                    return
+                }
+                if self.commandStatus >= 4 {
+                    trace("activation refused — the sensor has ended (cmd=%{public}d) and cannot be started again", log: self.log, category: ConstantsLog.categoryCGMOttai, type: .error, self.commandStatus)
+                    return
+                }
+            } else {
+                trace("re-arming ended sensor (cmd=%{public}d) inside its managed lifetime", log: self.log, category: ConstantsLog.categoryCGMOttai, type: .info, self.commandStatus)
             }
             guard self.lifetimeTransaction == nil, !self.lifetimeReadsBlocked, self.actStep == .none, !self.pendingActivation, !self.serverActivating, !self.activationRequested else {
                 trace("activation already in progress — duplicate request ignored", log: self.log, category: ConstantsLog.categoryCGMOttai, type: .info)
@@ -441,13 +471,31 @@ final class CGMOttaiTransmitter: BluetoothTransmitter, CGMTransmitter {
             guard !OttaiRegistry.hasPreparationCheckpoint(self.sensorId) || savedPreparation != nil else {
                 OttaiRegistry.saveActivationStatus(self.sensorId, "The saved preparation checkpoint cannot be read. No activation intent was recorded."); return
             }
-            if let savedPreparation, !savedPreparation.matches(sensorID: self.sensorId, bluetoothID: bluetoothID, account: account) {
-                OttaiRegistry.saveActivationStatus(self.sensorId, "The unfinished preparation belongs to another account or Bluetooth sensor."); return
+            if var savedPreparation, !savedPreparation.matches(sensorID: self.sensorId, bluetoothID: bluetoothID, account: account) {
+                // The CB identifier is per-connection identity, not sensor identity. A
+                // stale/empty bluetoothID on an intent-only (unconfirmed) preparation must
+                // be repaired, not fatal — otherwise every Start silently returns here and
+                // the entry-mode gate stays .blocked forever. A confirmed preparation stays
+                // authoritative across accounts/phones.
+                let sameSensorAccount = savedPreparation.sensorID == OttaiConstants.canonicalSensorId(self.sensorId)
+                    && savedPreparation.apiBase == account.apiBase
+                    && savedPreparation.userID == account.userId
+                guard sameSensorAccount, savedPreparation.confirmedStartMs == 0 else {
+                    OttaiRegistry.saveActivationStatus(self.sensorId, "The unfinished preparation belongs to another account or Bluetooth sensor."); return
+                }
+                savedPreparation.bluetoothID = bluetoothID
+                guard OttaiRegistry.savePreparationCheckpoint(savedPreparation) else {
+                    trace("activation refused — could not persist the repaired preparation checkpoint", log: self.log, category: ConstantsLog.categoryCGMOttai, type: .error)
+                    return
+                }
+                trace("repaired stale preparation bluetoothID (sensor/account unchanged, intent-only checkpoint)", log: self.log, category: ConstantsLog.categoryCGMOttai, type: .info)
             }
             let saved = OttaiRegistry.loadActivationCheckpoint(self.sensorId)
             // Without a fresh status, preserve an uncertain sent command and only read it back.
+            // An ended-sensor re-arm starts a fresh intent: the previous one is already
+            // confirmed, and reusing it would trip the !intent.confirmed guard below.
             let intent: OttaiActivationAttempt
-            if let saved, saved.commandSentAtMs > 0,
+            if !endedRecoverable, let saved, saved.commandSentAtMs > 0,
                saved.matches(sensorID: self.sensorId, bluetoothID: bluetoothID, account: account) {
                 intent = saved
             } else {
@@ -581,13 +629,43 @@ final class CGMOttaiTransmitter: BluetoothTransmitter, CGMTransmitter {
         // Remember how many services the sensor has, so the re-discovery before an
         // activation waits for ALL of them (like Android's all-or-nothing discovery).
         let count = peripheral.services?.count ?? 0
+        let discovered = Set(peripheral.services?.map(\.uuid) ?? [])
+        let missingOttaiServices = !discovered.isSuperset(of: Self.requiredServices)
         workQueue.async { [weak self] in
             guard let self = self, self.pendingActivation else { return }
             self.expectedRediscoveryCount = count
         }
+        // A cached peripheral with a stale address (e.g. a nearby iPhone) can win the
+        // retrievePeripherals race and connect without the Ottai services; the entry gate
+        // then never fires and the chain stalls. Reject it and scan for the real sensor.
+        if missingOttaiServices, error == nil {
+            workQueue.async { [weak self] in
+                guard let self = self, self.phase == .idle, !self.pendingActivation else { return }
+                self.handleWrongPeripheralDiscovery(peripheral)
+            }
+        }
         super.peripheral(peripheral, didDiscoverServices: error)
     }
 
+    func handleWrongPeripheralDiscovery(_ peripheral: CBPeripheral) {
+        rejectedIdentifiersLock.lock()
+        rejectedPeripheralIdentifiers.insert(peripheral.identifier.uuidString)
+        rejectedIdentifiersLock.unlock()
+        trace("connected peripheral name=%{public}@ lacks the Ottai services — forgetting it and scanning for the sensor",
+              log: log, category: ConstantsLog.categoryCGMOttai, type: .error, peripheral.name ?? "'unknown'")
+        // The base class persists the wrong address/name on didConnect; drop them so the
+        // retrievePeripherals race cannot resurrect this peripheral on the next power-on.
+        UserDefaults.standard.removeObject(forKey: "bt.lastKnownDeviceAddress")
+        UserDefaults.standard.removeObject(forKey: "bt.lastKnownDeviceName")
+        disconnectAndForget()
+        // Without an expected name the scan would grab the first peripheral it sees
+        // again (the very one we just rejected); only Ottai-named advertisements qualify.
+        updateExpectedDeviceName(name: "Ottai")
+        workQueue.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+            guard let self = self, self.connectedPeripheral == nil else { return }
+            _ = self.startScanning()
+        }
+    }
     override func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
         let chars = service.characteristics ?? []
         let serviceUUID = service.uuid
@@ -598,6 +676,8 @@ final class CGMOttaiTransmitter: BluetoothTransmitter, CGMTransmitter {
             }
             self.connectedPeripheral = peripheral
             for ch in chars { self.characteristics[ch.uuid.full128] = ch }
+            NSLog("OTTAI-DEBUG-RAW discovered svc=%@ chars=%@", String(serviceUUID.uuidString.prefix(8)),
+                  chars.map { String($0.uuid.uuidString.prefix(8)) + ":" + String($0.properties.rawValue) }.joined(separator: " "))
             if self.phase == .idle {
                 self.discoveredServices.insert(serviceUUID)
                 if Self.requiredServices.isSubset(of: self.discoveredServices) { self.onServicesDiscovered() }
@@ -655,10 +735,27 @@ final class CGMOttaiTransmitter: BluetoothTransmitter, CGMTransmitter {
 
     override func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
         let uuid = characteristic.uuid.full128
+        let current = isCurrentCallback(peripheral, characteristic)
+        NSLog("OTTAI-DEBUG-RAW didWrite %@ err=%@ current=%d actStep=%@", String(uuid.prefix(8)), error?.localizedDescription ?? "nil", current ? 1 : 0, String(describing: actStep))
         workQueue.async { [weak self] in
             guard let self = self else { return }
             guard self.isCurrentCallback(peripheral, characteristic) else { return }
             if let error = error {
+                NSLog("OTTAI-DEBUG-RAW didWrite async err=%@ writes=%d idx=%d ctx=%d actStep=%@", error.localizedDescription, self.globalActivationWrites.count, self.globalActivationWriteIndex, self.activationContextIsCurrent() ? 1 : 0, String(describing: self.actStep))
+                NSLog("OTTAI-DEBUG-RAW err-branch matchMax=%d lifetime=%@", uuid == OttaiConstants.charMaxActiveTime ? 1 : 0, self.lifetimeTransaction != nil ? "set" : "nil")
+                let skipHit = (error as NSError).localizedDescription.localizedCaseInsensitiveContains("handle is invalid")
+                let idxHit = self.globalActivationWrites.indices.contains(self.globalActivationWriteIndex)
+                NSLog("OTTAI-DEBUG-RAW skip-cond skipHit=%d idxHit=%d writes=%d idx=%d", skipHit ? 1 : 0, idxHit ? 1 : 0, self.globalActivationWrites.count, self.globalActivationWriteIndex)
+                if skipHit, idxHit {
+                    // The sensor's ATT database no longer owns this characteristic (stale GATT
+                    // cache, or firmware that drops it before activation). NG skips an absent
+                    // maxActive char the same way; skip the frame and continue the chain.
+                    // Checked BEFORE the lifetime guard: an invalid handle is not a refusal
+                    // of the lifetime write, it is a missing characteristic.
+                    NSLog("OTTAI-DEBUG-RAW skipping frame %@ idx=%d", String(uuid.prefix(8)), self.globalActivationWriteIndex)
+                    self.advanceGlobalActivation(acknowledgedUUID: uuid)
+                    return
+                }
                 if uuid == OttaiConstants.charMaxActiveTime, self.lifetimeTransaction != nil {
                     if self.lifetimeTransaction?.mode == .activation, (error as NSError).domain == CBATTErrorDomain, self.retryMaxActiveTime() { return }
                     self.failLifetimeOperation("The sensor refused the lifetime write: \(error.localizedDescription)")

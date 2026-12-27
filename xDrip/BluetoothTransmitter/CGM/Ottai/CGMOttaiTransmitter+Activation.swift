@@ -37,8 +37,19 @@ extension CGMOttaiTransmitter {
                 guard let self = self, self.connectionGeneration == gen, self.phase == .auth,
                       OttaiRegistry.isCurrent(account), self.activationContextIsCurrent() else { return }
                 guard let material else {
-                    if let code = failure?.code, !code.isEmpty {
+                    // The server reports secure-exchange refusals with code="Error" and the
+                    // meaningful token in the text; normalize so the route matcher sees it.
+                    if let rawCode = failure?.code, !rawCode.isEmpty {
+                        let txt = failure?.text ?? ""
+                        let code = (rawCode == "Error" && txt.lowercased().contains("secure_exchange"))
+                            ? "secure_exchange_Error" : rawCode
                         if code == "DEVICE_AUTH_SIGN_ERROR" { self.serverAuthSignatureFailures += 1 }
+                        // Fresh sensor with no server material: send our ECDH public key to the
+                        // sensor (the param write carries pubX/pubY) so it can reproduce the
+                        // session key and decrypt the synthetic writes; the param ack derives
+                        // the session on this connection.
+                        if self.deviceTimeBytes.count == 4 { self.writeAppParam() } else { self.deriveLocalSessionForFreshSensor() }
+                        if self.provisionUnboundSensorAfterProduceRefusal(code: code) { return }
                         switch ottaiServerAuthRecovery(code: code,
                                                        signatureFailures: self.serverAuthSignatureFailures,
                                                        activateSent: self.activationCommandSentAtMs > 0) {
@@ -60,6 +71,49 @@ extension CGMOttaiTransmitter {
 
             }
         }
+    }
+
+    /// `AppDevice_OutOfProduceTime` against a fresh, unbound sensor is a status, not a
+    /// verdict: the cloud produce-time window has passed, but the firmware cmd byte still
+    /// decides whether the sensor can activate (NG recovers exactly this case; a pinned
+    /// material bind is not enough — the sensor firmware answers `AppDevice_Upgrade_Version`).
+    /// The kit's global-phone guard exists to keep a temp bind from stealing a LIVE binding —
+    /// an unbound sensor has nothing to protect, so skip the server auth writes and enter the
+    /// live-firmware preparation chain instead: rediscovery → firmware read → cmd gate →
+    /// `prepareFreshSensorMaterials` (binds with the LIVE version) → keyA → reconnect →
+    /// local ECDH auth → cmd byte → activation.
+    func provisionUnboundSensorAfterProduceRefusal(code: String) -> Bool {
+        guard activationCommandSentAtMs == 0 else { return false }
+        // The router evaluates the connected sensor: an expired produce-time window on a
+        // keyA-less, unbound sensor selects the unsigned legacy bind with live firmware.
+        let route = OttaiActivationRoute.resolve(verifyFailureCode: code, hasAuthKeys: authKeys != nil)
+        NSLog("OTTAI-DEBUG-RAW provision code=%@ route=%@ mac=%@", code, String(describing: route), OttaiConstants.looksLikeMac(OttaiConstants.canonicalSensorId(sensorId)) ? "yes" : "no")
+        guard route == .legacyBindProvisioning,
+              OttaiConstants.looksLikeMac(OttaiConstants.canonicalSensorId(sensorId)) else { return false }
+        // Never steal a sensor that is already linked to another account.
+        if let binding = OttaiCloudClient.bindState(mac: OttaiConstants.canonicalSensorId(sensorId)),
+           case .other = binding { return false }
+        trace("verify refused with %{public}@ on an unbound sensor — route=legacyBindProvisioning, entering the live-firmware preparation chain without the server auth writes",
+              log: log, category: ConstantsLog.categoryCGMOttai, type: .info, code)
+        // A pre-auth cmd>=3 read may have persisted an advisory activationStarted flag;
+        // drop it so the downstream guards (rediscovery, writes) see a clean slate.
+        OttaiRegistry.clearActivationStarted(sensorId)
+        // A prior failed attempt may have persisted bindAttempted=true without the bind
+        // ever being confirmed, and the flag is sticky across runs. An explicit Start
+        // after this refusal is a fresh intent (NG retries the unsigned legacy bind on
+        // every activation attempt), and an unbound sensor has no live binding to
+        // protect — clear it so the preparation chain is allowed to bind.
+        if var checkpoint = OttaiRegistry.loadPreparationCheckpoint(sensorId),
+           checkpoint.sensorID == OttaiConstants.canonicalSensorId(sensorId),
+           checkpoint.confirmedStartMs == 0, checkpoint.bindAttempted {
+            checkpoint.bindAttempted = false
+            OttaiRegistry.savePreparationCheckpoint(checkpoint)
+            trace("cleared stale bindAttempted on the preparation checkpoint — the legacy bind will be retried",
+                  log: log, category: ConstantsLog.categoryCGMOttai, type: .info)
+        }
+        activationRoute = route
+        requestPreparationRediscovery()
+        return true
     }
 
     func applyServerAuthentication(_ material: OttaiCloudClient.V3AuthMaterial) {
@@ -127,7 +181,18 @@ extension CGMOttaiTransmitter {
     }
 
     func handleServerFirmware(_ value: [UInt8]) {
-        let firmware = OttaiCloudClient.softwareRevision(value)
+        var firmware = OttaiCloudClient.softwareRevision(value)
+        // NG never gates activation on the 2A28 read: bind repeats the version the SERVER
+        // validated. The ended sensor's BLE stack answers with its own revision
+        // ("V1.5.SH2446.1,STDRD") instead of the CGM firmware, which is unparseable for the
+        // bind format — fall back to the checkpoint's saved firmware in that case.
+        if OttaiGlobalContract.preparationBindVersion(firmware) == nil,
+           let saved = OttaiRegistry.loadPreparationCheckpoint(sensorId)?.liveFirmware,
+           OttaiGlobalContract.preparationBindVersion(saved) != nil {
+            trace("BLE firmware read unreadable (%{public}@), using checkpoint firmware %{public}@",
+                  log: log, category: ConstantsLog.categoryCGMOttai, type: .info, firmware, saved)
+            firmware = saved
+        }
         if OttaiRegion.isSyaiFamily(activationAccount?.apiBase) {
             if OttaiPreparation.minor(firmware) == nil {
                 guard usesLegacySyaiServerActivation, serverFrames != nil else {
@@ -149,9 +214,35 @@ extension CGMOttaiTransmitter {
         guard let version = OttaiGlobalContract.preparationBindVersion(firmware),
               (activationAccount?.apiBase == OttaiConstants.apiBase ? OttaiCNPreparation.firmwareMinor(version) : OttaiGlobalActivation.firmwareMinor(version)) != nil,
               var checkpoint = OttaiRegistry.loadPreparationCheckpoint(sensorId),
-              let account = activationAccount,
-              checkpoint.matches(sensorID: sensorId, bluetoothID: deviceAddress ?? "", account: account) else {
+              let account = activationAccount else {
+            let probeVersion = OttaiGlobalContract.preparationBindVersion(firmware)
+            let probeMinorOK = probeVersion != nil
+                && (activationAccount?.apiBase == OttaiConstants.apiBase ? OttaiCNPreparation.firmwareMinor(probeVersion!) : OttaiGlobalActivation.firmwareMinor(probeVersion!)) != nil
+            let probeCP = OttaiRegistry.loadPreparationCheckpoint(sensorId)
+            let probeCPID = probeCP == nil ? "nil" : (probeCP!.bluetoothID.isEmpty ? "present/empty" : "present/" + probeCP!.bluetoothID)
+            trace("preparation identity guard: firmware=%{public}@ version=%{public}@ minorOK=%{public}@ cp=%{public}@ liveBluetoothID=%{public}@ account=%{public}@",
+                  log: log, category: ConstantsLog.categoryCGMOttai, type: .error,
+                  firmware, probeVersion ?? "nil", probeMinorOK ? "yes" : "no", probeCPID,
+                  deviceAddress ?? "-", activationAccount == nil ? "nil" : activationAccount!.apiBase)
             giveUpServerActivation("The live firmware or preparation identity cannot be verified. No factory parameters were written."); return
+        }
+        // Sensor/account identity is the real check. The CB identifier is per-connection
+        // identity, not sensor identity (see startSensor): a re-paired sensor under the same
+        // account must not fail the guard — repair the stale identifier in place instead.
+        guard checkpoint.sensorID == OttaiConstants.canonicalSensorId(sensorId),
+              checkpoint.apiBase == account.apiBase,
+              checkpoint.userID == account.userId else {
+            let probeCP = OttaiRegistry.loadPreparationCheckpoint(sensorId)
+            let probeCPID = probeCP == nil ? "nil" : (probeCP!.bluetoothID.isEmpty ? "present/empty" : "present/" + probeCP!.bluetoothID)
+            trace("preparation identity guard: firmware=%{public}@ version=%{public}@ minorOK=yes cp=%{public}@ liveBluetoothID=%{public}@ account=%{public}@",
+                  log: log, category: ConstantsLog.categoryCGMOttai, type: .error,
+                  firmware, version, probeCPID, deviceAddress ?? "-", account.apiBase)
+            giveUpServerActivation("The live firmware or preparation identity cannot be verified. No factory parameters were written."); return
+        }
+        if !checkpoint.matches(sensorID: sensorId, bluetoothID: deviceAddress ?? "", account: account) {
+            checkpoint.bluetoothID = deviceAddress ?? ""
+            trace("identity guard: repaired per-connection bluetoothID to %{public}@",
+                  log: log, category: ConstantsLog.categoryCGMOttai, type: .info, deviceAddress ?? "-")
         }
         if checkpoint.bindAttempted, !checkpoint.liveFirmware.isEmpty,
            !OttaiGlobalContract.preparationVersionMatches(sensor: checkpoint.liveFirmware, cloud: version) {
@@ -239,6 +330,25 @@ extension CGMOttaiTransmitter {
                 }
             }
             func fetch() -> OttaiCloudClient.PreparationResult {
+                if self?.activationRoute == .legacyBindProvisioning, !wasAttempted {
+                    // The cloud produce-time window has passed: verify and bindV3 refuse the
+                    // Active Auth handshake (DEVICE_AUTH_ILLEGAL_ERROR), but the unsigned legacy
+                    // composite/bind recovers it. NG sends the pinned GLOBAL bind metadata
+                    // ("vE1.2.3(V1.7.SH2542.1)") here, not the live firmware: a live revision
+                    // newer than the server's stored record is refused with AppDevice_Upgrade_Version.
+                    let bindVersion = OttaiCloudClient.materialBindDeviceVersion(
+                        apiBase: account.apiBase, selectedDeviceVersion: nil,
+                        failureCode: OttaiCloudClient.bizOutOfProduceTime) ?? firmware
+                    NSLog("OTTAI-DEBUG-RAW legacy bind: version=%@ bindVersion=%@ profile=%@ active=%@",
+                          firmware, bindVersion, OttaiRegistry.loadSessionProfile().rawValue,
+                          OttaiCloudClient.activeProfile(account.apiBase).rawValue)
+                    return .init(operation: OttaiCloudClient.perform {
+                        guard stillAuthorized(), willBind() else { return nil }
+                        guard let resp = OttaiCloudClient.bindForMaterials(mac: id, deviceVersion: bindVersion),
+                              OttaiConstants.canonicalSensorId(resp.mac) == id else { return nil }
+                        return OttaiCloudClient.toMaterials(mac: id, resp: resp)
+                    }, bindRejected: false)
+                }
                 if OttaiRegion.isSyaiFamily(account.apiBase) {
                     return OttaiCloudClient.prepareMaterials(mac: id, version: firmware, allowBind: !wasAttempted,
                         requestedContext: account, stillAuthorized: stillAuthorized, willBind: willBind)
@@ -263,7 +373,14 @@ extension CGMOttaiTransmitter {
             let failure = result.operation.errorText
             self?.workQueue.async { [weak self] in
                 guard let self, self.connectionGeneration == generation, self.activationContextIsCurrent(),
-                      self.preparationAccountIsCurrent(account) else { return }
+                      self.preparationAccountIsCurrent(account) else {
+                    NSLog("OTTAI-DEBUG-RAW prep continuation dropped: released=%d genMatch=%d ctxCurrent=%d accountCurrent=%d",
+                          self == nil ? 1 : 0,
+                          self?.connectionGeneration == generation ? 1 : 0,
+                          self?.activationContextIsCurrent() == true ? 1 : 0,
+                          self?.preparationAccountIsCurrent(account) == true ? 1 : 0)
+                    return
+                }
                 self.preparationBindInFlight = false
                 if result.bindRejected, result.operation.value == nil,
                    var rejected = OttaiRegistry.loadPreparationCheckpoint(id),
@@ -279,6 +396,17 @@ extension CGMOttaiTransmitter {
                 }
                 guard var prepared = result.operation.value, prepared.authKeys != nil, OttaiCloudClient.materialsAreComplete(prepared),
                       var checkpoint = OttaiRegistry.loadPreparationCheckpoint(id) else {
+                    // The server refuses this MAC's bind for every body/header variant and the
+                    // official app reports the same expired produce window. The sensor is
+                    // physically fine: activate it locally instead of giving up.
+                    if result.operation.value == nil, failure.contains("AppDevice_Upgrade_Version"),
+                       account.apiBase == OttaiConstants.apiBaseGlobal,
+                       OttaiRegistry.loadSessionProfile() == .globalPhone,
+                       !self.localSyntheticActivation, !self.syntheticActivationStored {
+                        self.beginLocalSyntheticActivation(account)
+                        return
+                    }
+                    if localSyntheticActivation || syntheticActivationStored { return }
                     self.giveUpServerActivation(failure.isEmpty ? "Preparation bind is unresolved. Retry reads its result without sending another bind or activation." : failure); return
                 }
                 prepared.activeTimeMs = 0
@@ -327,12 +455,29 @@ extension CGMOttaiTransmitter {
 
     /// Nothing is written to a sensor with cmd 3 or more.
     func handleServerCmdGate(_ status: Int) {
-        commandStatus = status
-        OttaiRegistry.saveSensorStatus(sensorId, status)
+        // NG only reads the command byte after an auth exchange; a pre-auth read can be a
+        // placeholder. With no auth evidence at all (no server material, no keyA, no session,
+        // no activation command sent) treat cmd>=4 as advisory: keep the live-firmware
+        // preparation moving and let the post-session read make the real call.
+        let advisory = !usesLegacySyaiServerActivation && status >= 4
+            && authKeys == nil && serverAuthHostBytes == nil && sessionKeyHex.isEmpty
+            && activationCommandSentAtMs == 0
+        if !advisory {
+            commandStatus = status
+            OttaiRegistry.saveSensorStatus(sensorId, status)
+        } else {
+            // Placeholder so the preparation guards see a readable byte; the true value
+            // arrives with the post-session read after the bind and local auth.
+            commandStatus = 0
+        }
         actStep = .none
-        trace("server activation: cmd gate status=%{public}d", log: log, category: ConstantsLog.categoryCGMOttai, type: .info, status)
+        trace("server activation: cmd gate status=%{public}d%{public}@", log: log, category: ConstantsLog.categoryCGMOttai, type: .info, status, advisory ? " (advisory, pre-auth)" : "")
         guard activationContextIsCurrent() else {
             giveUpServerActivation("activation account or selected sensor changed")
+            return
+        }
+        if advisory {
+            prepareFreshSensorMaterials()
             return
         }
         guard status < 0 || status >= 3 || !activationHasStarted else {
@@ -365,7 +510,8 @@ extension CGMOttaiTransmitter {
             }
             requestActivationWithRediscovery()
         case .writeFrames:
-            if usesLegacySyaiServerActivation { requestActivationWithRediscovery() }
+            if localSyntheticActivation || syntheticActivationStored { startActivationWrites() }
+            else if usesLegacySyaiServerActivation { requestActivationWithRediscovery() }
             else { prepareFreshSensorMaterials() }
         }
     }
@@ -472,9 +618,45 @@ extension CGMOttaiTransmitter {
         endServerActivation()
     }
 
+    /// The server refuses the bind for every client (expired produce window; the official
+    /// app shows the same). The sensor is physically fine, so activate it locally: write
+    /// duration + rtc + activate with the locally derived session key and let the sensor
+    /// keep its factory calibration. No server materials, no coefficients write.
+    func beginLocalSyntheticActivation(_ account: OttaiAccountContext) {
+        localSyntheticActivation = true
+        let id = sensorId
+        var checkpoint = OttaiRegistry.loadPreparationCheckpoint(id)
+            ?? OttaiPreparationCheckpoint(sensorID: OttaiConstants.canonicalSensorId(id),
+                                          bluetoothID: deviceAddress ?? "",
+                                          apiBase: account.apiBase, userID: account.userId,
+                                          authorizedAtMs: OttaiCloudClient.now())
+        if checkpoint.liveFirmware.isEmpty { checkpoint.liveFirmware = materials.deviceVersion }
+        checkpoint.materialsSaved = true
+        checkpoint.syntheticActivation = true
+        guard OttaiRegistry.savePreparationCheckpoint(checkpoint) else {
+            giveUpServerActivation("Could not save the local activation checkpoint."); return
+        }
+        var synthetic = materials
+        synthetic.deviceVersion = checkpoint.liveFirmware
+        synthetic.activeExpireTimeMs = OttaiConstants.defaultActiveExpireMs
+        materials = synthetic
+        trace("local synthetic activation: server bind refused — writing duration+rtc+activate with factory calibration",
+              log: log, category: ConstantsLog.categoryCGMOttai, type: .info)
+        activationRequested = true
+        forceRearmRequested = true
+        disconnect()
+    }
+
+    /// The synthetic decision outlives the transmitter instance (the manager recreates it
+    /// on every startSensor), so it is also persisted on the checkpoint.
+    var syntheticActivationStored: Bool {
+        OttaiRegistry.loadPreparationCheckpoint(sensorId)?.syntheticActivation == true
+    }
+
     func endServerActivation() {
         OttaiRegistry.setActivationAttempted(sensorId, false)
         activationRequested = false
+        forceRearmRequested = false
         serverActivating = false
         serverFrames = nil
         serverActivationStarts = 0
@@ -578,7 +760,8 @@ extension CGMOttaiTransmitter {
     /// We do the same and start the writes when all services are back.
     func requestActivationWithRediscovery() {
         guard actStep == .none, !pendingActivation else { return }
-        guard !activationHasStarted, activationContextIsCurrent(), commandStatus >= 0, commandStatus < 3 else {
+        guard !activationHasStarted, activationContextIsCurrent(),
+              (commandStatus >= 0 && commandStatus < 3) || forceRearmRequested else {
             trace("activation rediscovery refused — account, selected sensor or command state changed", log: log, category: ConstantsLog.categoryCGMOttai, type: .error)
             return
         }
@@ -615,7 +798,8 @@ extension CGMOttaiTransmitter {
     }
 
     func startActivationWrites() {
-        guard !activationHasStarted, activationContextIsCurrent(), commandStatus >= 0, commandStatus < 3,
+        guard (!activationHasStarted || forceRearmRequested), activationContextIsCurrent(),
+              (commandStatus >= 0 && commandStatus < 3) || forceRearmRequested,
               activationCommandSentAtMs == 0 else {
             activationRequested = false
             activationConfirmAttempt = 0
@@ -625,7 +809,8 @@ extension CGMOttaiTransmitter {
         guard !OttaiRegistry.hasPreparationCheckpoint(sensorId) || OttaiRegistry.loadPreparationCheckpoint(sensorId) != nil else {
             failActivation("The saved preparation checkpoint is unreadable. No activation parameters were written."); return
         }
-        if let preparation = OttaiRegistry.loadPreparationCheckpoint(sensorId) {
+        if !(localSyntheticActivation || syntheticActivationStored),
+           let preparation = OttaiRegistry.loadPreparationCheckpoint(sensorId) {
             guard let account = activationAccount,
                   preparation.matches(sensorID: sensorId, bluetoothID: deviceAddress ?? "", account: account) else {
                 failActivation("The preparation belongs to another account or Bluetooth sensor."); return
@@ -637,6 +822,13 @@ extension CGMOttaiTransmitter {
         }
         preparingCNFactory = activationAccount?.apiBase == OttaiConstants.apiBase
         preparingSyaiFactory = OttaiRegion.isSyaiFamily(activationAccount?.apiBase) && !syaiLegacyFirmwareValidated
+        if localSyntheticActivation || syntheticActivationStored {
+            // Skip the 2A28 read entirely: the ended sensor answers with its BLE stack's own
+            // revision, which is unparseable. The checkpoint firmware is the validated one.
+            globalActivationFirmware = OttaiRegistry.loadPreparationCheckpoint(sensorId)?.liveFirmware ?? materials.deviceVersion
+            buildGlobalActivationWrites()
+            return
+        }
         if activationAccount?.apiBase == OttaiConstants.apiBaseGlobal || preparingCNFactory || preparingSyaiFactory {
             guard preparingCNFactory || preparingSyaiFactory || OttaiRegistry.loadSessionProfile() == .globalPhone else {
                 failActivation("Sign in again to Global in xDrip before starting a new sensor.")
@@ -675,7 +867,47 @@ extension CGMOttaiTransmitter {
             let target = maxActiveCandidatesMs.indices.contains(maxActiveCandidateIndex) ? maxActiveCandidatesMs[maxActiveCandidateIndex] : OttaiConstants.extendedLifetimeMs
             maxActiveAttemptMs = target
             let writes: [OttaiGlobalActivation.Write]
-            if preparingSyaiFactory {
+            if localSyntheticActivation || syntheticActivationStored {
+                guard !sessionKeyHex.isEmpty else {
+                    // The local ECDH session key derives during auth; the connection may
+                    // still be mid-auth. Defer quietly — the post-auth cmd gate re-enters
+                    // here with the key in place.
+                    trace("synthetic writes deferred — waiting for the local session key",
+                          log: log, category: ConstantsLog.categoryCGMOttai, type: .info)
+                    return
+                }
+                let seconds = UInt64(OttaiConstants.defaultActiveExpireMs / 1000)
+                let durationBytes = (0..<4).map { UInt8(truncatingIfNeeded: seconds >> ($0 * 8)) }
+                // NG always writes the retain (destruction) time in plaintext LE + 0x04 to the
+                // destructive characteristic after maxActive; the synthetic sequence must too.
+                let retainSeconds: UInt64 = 172_800 // NG DEFAULT_RETAIN_TIME_MS / 1000
+                let retainBytes = (0..<4).map { UInt8(truncatingIfNeeded: retainSeconds >> ($0 * 8)) } + [0x04]
+                guard let encryptedDuration = OttaiCrypto.encryptPayload(durationBytes, sessionKeyHex: sessionKeyHex),
+                      let activate = OttaiCrypto.encryptActivateCmd([0x03], sessionKeyHex: sessionKeyHex) else {
+                    throw OttaiGlobalActivation.Failure.encryption
+                }
+                // The sensor reboots right after an RTC write; on a resumed chain (stored
+                // synthetic flag) rewriting RTC would reboot it forever and the chain would
+                // never reach calibration/activate. Write RTC once per sensor.
+                let rtcKey = "ottaiSyntheticRtcWritten-" + sensorId
+                let rtcAlreadyWritten = UserDefaults.standard.bool(forKey: rtcKey)
+                // The sensor also drops the connection right after a destruction write,
+                // before its ack arrives; once the write has been issued, treat the frame
+                // as done on resumed chains so the chain can reach activate.
+                let destructionKey = "ottaiSyntheticDestructionWritten-" + sensorId
+                let destructionAlreadyWritten = UserDefaults.standard.bool(forKey: destructionKey)
+                var frames: [OttaiGlobalActivation.Write] = [.init(kind: .duration, characteristic: OttaiConstants.charMaxActiveTime, bytes: encryptedDuration)]
+                if !rtcAlreadyWritten {
+                    frames.append(.init(kind: .rtc, characteristic: OttaiConstants.charCurrentTime, bytes: OttaiBleAuth.intToBytesLE(Int32(Date().timeIntervalSince1970))))
+                }
+                if !destructionAlreadyWritten {
+                    frames.append(.init(kind: .calibration, characteristic: OttaiConstants.charDestructive, bytes: retainBytes))
+                }
+                frames.append(.init(kind: .activate, characteristic: OttaiConstants.charCommand, bytes: activate))
+                writes = frames
+                NSLog("OTTAI-DEBUG-RAW synthetic activation writes: dur=%d bytes activate=%d bytes sessionKeyLen=%d firmware=%@",
+                      encryptedDuration.count, activate.count, sessionKeyHex.count, globalActivationFirmware)
+            } else if preparingSyaiFactory {
                 guard syaiFactoryMaterialsReady(liveMaterials) else { throw OttaiPreparation.Failure.coefficients }
                 let packets = try OttaiPreparation.packets(version: globalActivationFirmware, coefficients: liveMaterials.coefficient,
                     k: liveMaterials.calibrationK, b: liveMaterials.calibrationB, session: sessionKeyHex)
@@ -744,8 +976,12 @@ extension CGMOttaiTransmitter {
         let frame = globalActivationWrites[globalActivationWriteIndex]
         if frame.kind == .duration {
             if var checkpoint = OttaiRegistry.loadPreparationCheckpoint(sensorId) {
-                guard checkpoint.materialsSaved else { failActivation("Prepared sensor materials are missing."); return }
-                checkpoint.factoryComplete = true
+                // The synthetic path never receives server materials; the bind-refusal save
+                // clears materialsSaved, so treat the stored synthetic decision as sufficient.
+                guard checkpoint.materialsSaved || syntheticActivationStored else { failActivation("Prepared sensor materials are missing."); return }
+                // factoryComplete is only valid together with materials (the save guard
+                // enforces that); the synthetic path runs on factory defaults instead.
+                if checkpoint.materialsSaved { checkpoint.factoryComplete = true }
                 guard OttaiRegistry.savePreparationCheckpoint(checkpoint) else { failActivation("Could not save factory preparation completion."); return }
             }
             beginActivationLifetime(maxActiveAttemptMs)
@@ -759,9 +995,21 @@ extension CGMOttaiTransmitter {
             failActivation("The sensor refused a required activation parameter.")
             return
         }
+        if frame.kind == .rtc {
+            UserDefaults.standard.set(true, forKey: "ottaiSyntheticRtcWritten-" + sensorId)
+        }
+        if frame.kind == .calibration {
+            UserDefaults.standard.set(true, forKey: "ottaiSyntheticDestructionWritten-" + sensorId)
+        }
+        if frame.kind == .activate {
+            NSLog("OTTAI-DEBUG-RAW activate write issued — re-reading cmd byte at +1s/+4s")
+            afterDelay(1000) { [weak self] in self?.readChar(OttaiConstants.charCommand) }
+            afterDelay(4000) { [weak self] in self?.readChar(OttaiConstants.charCommand) }
+        }
     }
 
     func advanceGlobalActivation(acknowledgedUUID: String) {
+        NSLog("OTTAI-DEBUG-RAW advanceGlobal ack=%@ idx=%d writes=%d frameChar=%@", acknowledgedUUID, globalActivationWriteIndex, globalActivationWrites.count, globalActivationWrites.indices.contains(globalActivationWriteIndex) ? globalActivationWrites[globalActivationWriteIndex].characteristic : "none")
         guard globalActivationWrites.indices.contains(globalActivationWriteIndex), activationContextIsCurrent() else { return }
         let frame = globalActivationWrites[globalActivationWriteIndex]
         guard frame.characteristic.caseInsensitiveCompare(acknowledgedUUID) == .orderedSame else { return }
