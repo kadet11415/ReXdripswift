@@ -5,8 +5,8 @@
 //
 
 // Version [DEFAULT]
-XDRIP_MARKETING_VERSION = 5.7.0 //7.3.0
-CURRENT_PROJECT_VERSION = 4236.7 //+l2ru+aidexCN+GS3
+XDRIP_MARKETING_VERSION = 5.7.0 //7.4.0
+CURRENT_PROJECT_VERSION = 4236.8 //+l2ru+aidexCN+GS3+4upd
 
 // Optional override
 #include? "VersionOverride.xcconfig"

@@ -202,3 +202,15 @@
 "confirmCalibrationChangeToSinglePointMessage" = "Подтвердите смену типа калибровки на стандартную калибровку\n\nПоказания временно остановятся, и при готовности будет запрошено начальное значение калибровки.";
 "confirmCalibrationChangeToMultiPointMessage" = "Подтвердите смену типа калибровки на многоточечную\n\n⚠️ Учтите: этот метод только для опытных пользователей и может дать опасные результаты при неверной калибровке.\n\nЕсли не уверены, как использовать этот метод, нажмите «Отмена».";
 "confirm" = "Подтвердить";
+
+/* Generic heartbeat setup */
+"addHeartbeat" = "Добавить сигнал heartbeat";
+"nearbyDevices" = "Устройства поблизости";
+"nearbyLibreDevices" = "Устройства Libre";
+"nearbyOtherDevices" = "Другие устройства";
+"filterNearbyDevices" = "Фильтр по имени устройства";
+"noMatchingNearbyDevices" = "Нет подходящих устройств";
+"manualDeviceEntry" = "Ручной ввод";
+"heartbeatPreparation" = "Принудительно закройте приложение-источник перед подключением. После подключения его можно снова открыть.";
+"heartbeatManualPlaceholder" = "Имя в настройках Bluetooth";
+"connectToNearbyDevice" = "Подключиться к устройству %@?";
