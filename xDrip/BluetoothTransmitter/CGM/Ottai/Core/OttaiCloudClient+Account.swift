@@ -274,9 +274,12 @@ extension OttaiCloudClient {
         if profile == .globalPhone {
             // Global's November 2026 phone contract uses V3 even when the sensor
             // has no keyA yet. Do not fall back to the retired M8/watch identity.
+            // 1.53.5 (JugglucoNG 76bdeb6e0): V3 additionally carries productModel=M8.
+            var v3Headers = headers(ts: ts, apiBase: apiBase, profileOverride: profile)
+            v3Headers["productModel"] = "M8"
             let request = OttaiGlobalContract.Request(method: "POST", url: apiBase + OttaiConstants.epValidateByMacV3,
                 body: ["mac": canonical, "signature": signForProfile(profile, deviceId: deviceId, ts: ts, canonical)],
-                headers: headers(ts: ts, apiBase: apiBase, profileOverride: profile))
+                headers: v3Headers)
             let reply = preparationSend(request, send: send)
             let device = reply.body.flatMap { parseDeviceResp($0, requireKeyA: false) }
             let macMatches = device.map { OttaiConstants.canonicalSensorId($0.mac) == canonical } ?? false

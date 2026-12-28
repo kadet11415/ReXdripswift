@@ -472,4 +472,39 @@ extension OttaiGlobalLoginTests {
             XCTAssertNotNil(OttaiRegistry.loadPreparationCheckpoint(preparationMAC))
         }
     }
+
+    func testGlobalPhoneHeadersUseThe1535Identity() throws {
+        let deviceID = "ottai:a:g:ABCDEFGHIJKLMNOPQRSTUVWXYZ012345"
+        let utc = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let headers = OttaiGlobalContract.headers(deviceID: deviceID, timestamp: 123, accessToken: "fixture-token",
+            deviceModel: "FixturePhone", locale: Locale(identifier: "en"), timeZone: utc)
+        XCTAssertEqual(headers["appName"], "ottai")
+        XCTAssertEqual(headers["packageName"], "com.ottai.seas")
+        XCTAssertEqual(headers["versionName"], "1.53.5")
+        XCTAssertEqual(headers["versionCode"], "264626")
+        XCTAssertEqual(headers["ua"], "Android")
+        XCTAssertEqual(headers["deviceModel"], "FixturePhone")
+        XCTAssertEqual(headers["deviceId"], deviceID)
+        XCTAssertEqual(headers["language"], "en")
+        XCTAssertEqual(headers["country"], "GB")
+        XCTAssertEqual(headers["region"], "GB")
+        XCTAssertEqual(headers["unit"], "mmol_L")
+        XCTAssertEqual(headers["timezone"], "0")
+        XCTAssertEqual(headers["timeZoneName"], utc.identifier)
+        XCTAssertEqual(headers["Authorization"], "fixture-token")
+        let anonymous = OttaiGlobalContract.headers(deviceID: deviceID, timestamp: 123, accessToken: "",
+            deviceModel: "FixturePhone", locale: Locale(identifier: "en"), timeZone: utc)
+        XCTAssertNil(anonymous["Authorization"])
+    }
+
+    func testDiagnosticCodeSanitizerKeepsBoundedMachineCodesAndDropsFreeText() {
+        XCTAssertEqual(OttaiCloudClient.sanitizeDiagnosticCode("AppDevice_Upgrade_Version"), "AppDevice_Upgrade_Version")
+        XCTAssertEqual(OttaiCloudClient.sanitizeDiagnosticCode("40001"), "40001")
+        XCTAssertEqual(OttaiCloudClient.sanitizeDiagnosticCode("-1"), "-1")
+        XCTAssertEqual(OttaiCloudClient.sanitizeDiagnosticCode(""), "")
+        XCTAssertEqual(OttaiCloudClient.sanitizeDiagnosticCode("Error with spaces"), "")
+        XCTAssertEqual(OttaiCloudClient.sanitizeDiagnosticCode("Error\nsecret-token"), "")
+        XCTAssertEqual(OttaiCloudClient.sanitizeDiagnosticCode("https://seas.ottai.com/private"), "")
+        XCTAssertEqual(OttaiCloudClient.sanitizeDiagnosticCode(String(repeating: "a", count: 97)), "")
+    }
 }

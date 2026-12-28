@@ -292,6 +292,14 @@ final class CGMOttaiTransmitter: BluetoothTransmitter, CGMTransmitter {
     var lastEvaluatedSampleMs: Int64 = 0
     var consecutiveContinuityRejects = 0
 
+    // Session-key staleness monitor (JugglucoNG bf5738a38): a stale AES-ECB session key
+    // keeps decrypting into old samples; detect it and drop the link instead of silently
+    // discarding records. Reset per connection (resetConnectionState).
+    let sessionKeyMonitor = OttaiLiveSessionKeyMonitor()
+    var lastCeilingDroppedDataNo = -1
+    var consecutiveStaleKeyRecoveries = 0
+    var staleKeyReconnectNotBeforeElapsedMs: Int64 = 0
+
     // WS-4: vendored 1:1 donor plausibility guard (SyaiPlausibilityGuard). Fed with
     // every decoded sample in emitReading — unclamped mmol + raw current + dataNo as
     // sequence, the same input the donor's ingest guard sees. Observability only: it

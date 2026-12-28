@@ -28,6 +28,8 @@ extension CGMOttaiTransmitter {
         plausibilityGuardLock.lock()
         plausibilityGuard = SyaiPlausibilityGuard()
         plausibilityGuardLock.unlock()
+        sessionKeyMonitor.resetForNewSession()
+        lastCeilingDroppedDataNo = -1
         lifetimeReadOwner = nil
         lifetimeReadsBlocked = false
         commandReadOutstanding = false

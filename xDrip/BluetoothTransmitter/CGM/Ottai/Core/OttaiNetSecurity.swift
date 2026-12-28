@@ -32,6 +32,11 @@ final class OttaiNetSecurity {
     private let owner: String
     private let exchange: ([String: Any]) throws -> Reply
     private let send: Sender
+    /// Identity header the codec puts on every encrypted request. CN phone and Ottai
+    /// Global 1.53.5 authenticate with cipherUserId; watch/web keep webDeviceId.
+    private let identityHeader: String
+    /// Optional session headers whose identity fields are encrypted into cipherIdentity.
+    private let identityHeaders: [String: String]?
     private let clock: () -> Int64
     private let keyPair: () throws -> P256.KeyAgreement.PrivateKey
     private let randomBytes: (Int) throws -> Data
@@ -40,10 +45,12 @@ final class OttaiNetSecurity {
     private var lastNonce: Int64 = 0
 
     init(owner: String, exchange: @escaping ([String: Any]) throws -> Reply, send: @escaping Sender,
+         identityHeader: String = "webDeviceId", identityHeaders: [String: String]? = nil,
          clock: @escaping () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) },
          keyPair: @escaping () throws -> P256.KeyAgreement.PrivateKey = { P256.KeyAgreement.PrivateKey() },
          randomBytes: @escaping (Int) throws -> Data = OttaiNetSecurity.random) {
         self.owner = owner; self.exchange = exchange; self.send = send
+        self.identityHeader = identityHeader; self.identityHeaders = identityHeaders
         self.clock = clock; self.keyPair = keyPair; self.randomBytes = randomBytes
     }
 
@@ -64,8 +71,11 @@ final class OttaiNetSecurity {
         current.sequence += 1
         secret = current
         let nonceID = String(nonceNumber), sequence = String(current.sequence)
-        let headers = ["cipherNonceId": nonceID, "cipherTimeNow": String(time), "cipherSecretId": current.id,
-                       "webDeviceId": owner, "cipherSeq": sequence]
+        var headers = ["cipherNonceId": nonceID, "cipherTimeNow": String(time), "cipherSecretId": current.id,
+                       identityHeader: owner, "cipherSeq": sequence]
+        if let identityHeaders {
+            headers["cipherIdentity"] = try buildCipherIdentity(identityHeaders, current)
+        }
         func envelope(_ plain: String, kind: String) throws -> [String: String] {
             let nonceData = try randomBytes(12)
             guard nonceData.count == 12 else { throw failure("secure_random") }
@@ -115,11 +125,16 @@ final class OttaiNetSecurity {
             let sx = Self.string(result["serverPubKeyX"]), sy = Self.string(result["serverPubKeyY"])
             let time = Self.string(result["serverTimestamp"])
             guard Self.sha256(owner + sx + sy + time) == Self.string(result["serverSignature"]).lowercased(),
-                  let xData = Data(base64Encoded: sx), xData.count == 32,
-                  let yData = Data(base64Encoded: sy), yData.count == 32 else { throw failure("secure_exchange_crypto") }
+                  let xData = Data(base64Encoded: sx), Self.validCoordinate(xData),
+                  let yData = Data(base64Encoded: sy), Self.validCoordinate(yData) else { throw failure("secure_exchange_crypto") }
             let id = Self.string(result["secretId"]), expiryString = Self.string(result["expireTime"])
             guard !id.isEmpty, id.count <= 256, let expiry = Int64(expiryString), expiry > now() else { throw failure("secure_exchange_crypto") }
-            let publicKey = try P256.KeyAgreement.PublicKey(rawRepresentation: xData + yData)
+            // The official client parses coordinates as unsigned big-endian integers without
+            // requiring 32-byte left padding (JugglucoNG 76bdeb6e0): a leading 0x00 can arrive
+            // as 31 bytes, or a sign-prefixed value as 33. Restore the fixed 32+32 form here.
+            let xPadded: Data = xData.count < 32 ? Data(repeating: 0, count: 32 - xData.count) + xData : Data(xData.suffix(32))
+            let yPadded: Data = yData.count < 32 ? Data(repeating: 0, count: 32 - yData.count) + yData : Data(yData.suffix(32))
+            let publicKey = try P256.KeyAgreement.PublicKey(rawRepresentation: xPadded + yPadded)
             let shared = try pair.sharedSecretFromKeyAgreement(with: publicKey)
             let derived = shared.hkdfDerivedSymmetricKey(using: SHA256.self, salt: Data(id.utf8),
                 sharedInfo: Data((owner + "#" + expiryString + "#" + id).utf8), outputByteCount: 64)
@@ -138,6 +153,47 @@ final class OttaiNetSecurity {
               let tagData = Data(base64Encoded: Self.string(object[tag])), tagData.count == 16 else { throw failure("secure_cipher") }
         let box = try AES.GCM.SealedBox(nonce: AES.GCM.Nonce(data: nonceData), ciphertext: cipher, tag: tagData)
         return try AES.GCM.open(box, using: secret.aes, authenticating: aad(secret.id))
+    }
+
+    /// Official com.ottai.seas 1.53.5 identity order (libapp.so 0x66fb7a -> 0x1c03a40).
+    private static let identityHeaderNames = ["deviceId", "webDeviceId", "fingerId", "devicefingerprinting",
+                                              "versionName", "ua", "deviceModel", "packageName"]
+    private static let identityHKDFInfo = Data("identity:v1".utf8)
+
+    /// 1..33 unsigned big-endian bytes; a 33-byte input must carry the 0x00 sign byte.
+    private static func validCoordinate(_ bytes: Data) -> Bool {
+        guard (1...33).contains(bytes.count), bytes.contains(where: { $0 != 0 }) else { return false }
+        return bytes.count < 33 || bytes.first == 0
+    }
+
+    /// CryptoKit exposes HKDF only through SharedSecret; do the two HMAC steps by hand
+    /// (JugglucoNG OttaiNetSecurity.hkdf32). 32 bytes = a single expand block.
+    static func hkdf32(ikm: Data, salt: Data, info: Data) -> Data {
+        let prk = HMAC<SHA256>.authenticationCode(for: ikm, using: SymmetricKey(data: salt))
+        let t1 = HMAC<SHA256>.authenticationCode(for: info + Data([1]), using: SymmetricKey(data: Data(prk)))
+        return Data(t1)
+    }
+
+    /// cipherIdentity = Base64(nonce).Base64(ciphertext).Base64(tag) over the JSON identity
+    /// array, keyed with HKDF-SHA256(ikm=sessionAes, salt=secretId, info=identity:v1),
+    /// AAD=secretId (JugglucoNG 76bdeb6e0).
+    private func buildCipherIdentity(_ source: [String: String], _ current: Secret) throws -> String {
+        var byLower: [String: String] = [:]
+        for (key, value) in source {
+            let lower = key.lowercased()
+            guard byLower[lower] == nil else { throw OttaiSecureTransportFailure(diagnostic: "secure_identity_duplicate") }
+            byLower[lower] = value
+        }
+        var values = ["1"]
+        for name in Self.identityHeaderNames { values.append(byLower[name.lowercased()] ?? "") }
+        let plain = Data(try Self.jsonString(values).utf8)
+        let secretID = Data(current.id.utf8)
+        let identityKey = SymmetricKey(data: Self.hkdf32(ikm: current.aes.withUnsafeBytes { Data($0) },
+            salt: secretID, info: Self.identityHKDFInfo))
+        let nonceData = try randomBytes(12)
+        guard nonceData.count == 12 else { throw failure("secure_random") }
+        let sealed = try AES.GCM.seal(plain, using: identityKey, nonce: AES.GCM.Nonce(data: nonceData), authenticating: secretID)
+        return "\(nonceData.base64EncodedString()).\(sealed.ciphertext.base64EncodedString()).\(sealed.tag.base64EncodedString())"
     }
 
     private func now() -> Int64 { clock() + clockOffset }

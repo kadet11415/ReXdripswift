@@ -12,6 +12,7 @@ enum OttaiRegionalTransport {
         let path: String
         let query: [String: String]
         let cn: Bool
+        let globalPhone: Bool
     }
 
     static func route(_ url: String, headers: [String: String] = [:]) throws -> Route? {
@@ -19,6 +20,9 @@ enum OttaiRegionalTransport {
         let prefix = "/cgm/app/server"
         let host = parts.host?.lowercased() ?? ""
         let cn = host == "api.ottai.com" && headers["appName"] == "ottai" && headers["packageName"] == "com.ottai.tag"
+        // Ottai Global 1.53.5 phone route (JugglucoNG 76bdeb6e0): the seas phone identity
+        // carries its own version and cipher identity instead of the web-gateway fallback.
+        let globalPhone = host == "seas.ottai.com" && headers["packageName"] == "com.ottai.seas"
         guard (host == "seas.ottai.com" || cn), parts.path.hasPrefix(prefix + "/") else { return nil }
         guard parts.scheme == "https", parts.port == nil, parts.user == nil, parts.password == nil,
               parts.fragment == nil, !parts.path.contains(".."), !parts.path.contains("?") else {
@@ -38,7 +42,7 @@ enum OttaiRegionalTransport {
         }
         let secureBase = "https://" + host + "/cgm/security/app/server"
         return Route(secureBase: secureBase, exchangeURL: secureBase + "/security/exchangeKey",
-                     path: String(parts.path.dropFirst(prefix.count)), query: query, cn: cn)
+                     path: String(parts.path.dropFirst(prefix.count)), query: query, cn: cn, globalPhone: globalPhone)
     }
 
     /// Compatibility entry for callers that already resolved a route. It delegates
@@ -72,6 +76,9 @@ enum OttaiRegionalTransport {
         if route.cn {
             common["versionName"] = "1.63.0"
             common["versionCode"] = "264122"
+        } else if route.globalPhone {
+            common["versionName"] = "1.53.5"
+            common["versionCode"] = "264626"
         } else {
             common["versionCode"] = "10000000"
             common["webDeviceId"] = owner
@@ -80,12 +87,9 @@ enum OttaiRegionalTransport {
             var h = common; h["Content-Type"] = "application/json;charset=UTF-8"
             return try send("POST", route.exchangeURL, OttaiNetSecurity.jsonString(object), h)
         }, send: { verb, path, cipherHeaders, query, payload in
-            var regionalCipherHeaders = cipherHeaders
-            if route.cn {
-                regionalCipherHeaders.removeValue(forKey: "webDeviceId")
-                regionalCipherHeaders["cipherUserId"] = owner
-            }
-            var h = common.merging(regionalCipherHeaders) { _, new in new }
+            // CN and Global 1.53.5 authenticate with cipherUserId; the codec now emits it
+            // directly, so no post-hoc header surgery is needed here.
+            var h = common.merging(cipherHeaders) { _, new in new }
             if payload != nil { h["Content-Type"] = "application/json;charset=UTF-8" }
             var target = URLComponents(string: route.secureBase + path)!
             if !query.isEmpty {
@@ -95,7 +99,8 @@ enum OttaiRegionalTransport {
             }
             guard let url = target.url?.absoluteString else { throw OttaiSecureTransportFailure(diagnostic: "secure_url") }
             return try send(verb, url, payload, h)
-        })
+        }, identityHeader: (route.cn || route.globalPhone) ? "cipherUserId" : "webDeviceId",
+           identityHeaders: route.globalPhone ? common : nil)
         defer { codec.close() }
         let reply = try codec.request(method: method, path: route.path, query: route.query, body: body)
         if (route.path.contains("deviceBind") || route.path.contains("validateDevice")) && OttaiNetSecurity.successful(reply) {

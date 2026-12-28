@@ -45,6 +45,7 @@ final class CGMSibionicsGS3Transmitter: BluetoothTransmitter, CGMTransmitter {
     private static let notifyUUIDString = "0000FF31-0000-1000-8000-00805F9B34FB"
     private static let writeUUIDString = "0000FF32-0000-1000-8000-00805F9B34FB"
     private static let deviceInformationUUIDString = "0000180A-0000-1000-8000-00805F9B34FB"
+    private static let serviceCBUUIDs = [CBUUID(string: CGMSibionicsGS3Transmitter.serviceUUIDString), CBUUID(string: CGMSibionicsGS3Transmitter.deviceInformationUUIDString), SibionicsBattery.serviceCBUUID]
 
     // MARK: Timing (seconds; mirrors SibionicsGs3BleManager constants)
     private static let reconnectDelay: TimeInterval = 8
@@ -53,6 +54,11 @@ final class CGMSibionicsGS3Transmitter: BluetoothTransmitter, CGMTransmitter {
     private static let staleDataCheck: TimeInterval = 90
     private static let staleDataDisconnect: TimeInterval = 180
     private static let linkWatchdog: TimeInterval = 195
+    // Discovery retry/timeout window (JugglucoNG 5b54d443b): one discovery at a time,
+    // retry a refused, failed or incomplete layout twice, never wait forever.
+    private static let discoveryTimeout: TimeInterval = 9
+    private static let discoveryRetryDelay: TimeInterval = 3
+    private static let discoveryMaxRetries = 2
     private static let authStepTimeout: TimeInterval = 5
     private static let handshakeStepTimeout: TimeInterval = 15
     private static let currentFreshMs: Int64 = 180_000
@@ -108,10 +114,27 @@ final class CGMSibionicsGS3Transmitter: BluetoothTransmitter, CGMTransmitter {
     private var stepTimeoutWork: DispatchWorkItem?
     private var identityReadWork: DispatchWorkItem?
     private var reconnectWork: DispatchWorkItem?
+    private var discoveryTimeoutWork: DispatchWorkItem?
+    private var discoveryPending = false
+    private var discoveryRetries = 0
     private var stepTimeoutKey = ""
     private var lastFrameMs: Int64 = 0
     private var lastPageMs: Int64 = 0
     private var retries = 0
+
+    // MARK: Standard Battery Service (JugglucoNG feature/sibionics-battery-info)
+    private var batteryLevelCharacteristic: CBCharacteristic?
+    private var batteryReadPurpose: SibionicsBatteryReadPurpose?
+    private var lastBatteryPercent = -1
+    private var batteryStabilizationComplete = false
+    private var batterySessionAttemptCount = 0
+    private var batterySessionSamples: [Int] = []
+    private var batteryStabilizationScheduled = false
+    private var batteryPeriodicScheduled = false
+    private var manualBatteryRefreshQueued = false
+    private var batteryReadTimeoutWork: DispatchWorkItem?
+    private var batteryStabilizationWork: DispatchWorkItem?
+    private var batteryPeriodicWork: DispatchWorkItem?
 
     // MARK: Status
     private let statusLock = NSLock()
@@ -132,7 +155,7 @@ final class CGMSibionicsGS3Transmitter: BluetoothTransmitter, CGMTransmitter {
         } ?? .notYetConnected(expectedName: name)
         super.init(addressAndName: known,
                    CBUUID_Advertisement: Self.serviceUUIDString,
-                   servicesCBUUIDs: [CBUUID(string: Self.serviceUUIDString), CBUUID(string: Self.deviceInformationUUIDString)],
+                   servicesCBUUIDs: Self.serviceCBUUIDs,
                    CBUUID_ReceiveCharacteristic: Self.notifyUUIDString,
                    CBUUID_WriteCharacteristic: Self.writeUUIDString,
                    bluetoothTransmitterDelegate: bluetoothTransmitterDelegate)
@@ -174,6 +197,8 @@ final class CGMSibionicsGS3Transmitter: BluetoothTransmitter, CGMTransmitter {
         activePeripheral = peripheral
         phase = .discovering
         super.centralManager(central, didConnect: peripheral)
+        discoveryPending = true
+        armDiscoveryTimeout()
     }
 
     override func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
@@ -184,6 +209,7 @@ final class CGMSibionicsGS3Transmitter: BluetoothTransmitter, CGMTransmitter {
     override func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         let wasCurrent = isCurrent(peripheral)
         super.centralManager(central, didDisconnectPeripheral: peripheral, error: error)
+        discoveryTimeoutWork?.cancel(); discoveryTimeoutWork = nil
         if wasCurrent, canOperate {
             scheduleReconnect(after: Self.reconnectDelay, reason: "disconnected")
         }
@@ -197,13 +223,23 @@ final class CGMSibionicsGS3Transmitter: BluetoothTransmitter, CGMTransmitter {
     override func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         super.peripheral(peripheral, didDiscoverServices: error)
         guard isCurrent(peripheral) else { return }
+        discoveryPending = false
+        discoveryTimeoutWork?.cancel(); discoveryTimeoutWork = nil
+        if let error = error {
+            // A refused or failed discovery is retryable (JugglucoNG 5b54d443b).
+            retryDiscovery(peripheral, reason: "service discovery error: \(error.localizedDescription)")
+            return
+        }
         let hasGS3 = peripheral.services?.contains(where: { $0.uuid == CBUUID(string: Self.serviceUUIDString) }) == true
         if !hasGS3 {
-            // Not our sensor (or services not ready); let the base rescan handle it.
+            // A previously streaming sensor can briefly report success without FF30;
+            // retry the incomplete layout before giving the link up.
+            retryDiscovery(peripheral, reason: "FF30 missing")
             return
         }
         for service in peripheral.services ?? [] where service.uuid == CBUUID(string: Self.serviceUUIDString)
-            || service.uuid == CBUUID(string: Self.deviceInformationUUIDString) {
+            || service.uuid == CBUUID(string: Self.deviceInformationUUIDString)
+            || service.uuid == SibionicsBattery.serviceCBUUID {
             peripheral.discoverCharacteristics(nil, for: service)
         }
     }
@@ -215,6 +251,14 @@ final class CGMSibionicsGS3Transmitter: BluetoothTransmitter, CGMTransmitter {
         if service.uuid == CBUUID(string: Self.serviceUUIDString) {
             writeCharacteristic = chars.first(where: { $0.uuid == CBUUID(string: Self.writeUUIDString) })
             notifyCharacteristic = chars.first(where: { $0.uuid == CBUUID(string: Self.notifyUUIDString) })
+            if writeCharacteristic == nil || notifyCharacteristic == nil {
+                // FF30 without FF31/FF32 is an incomplete layout (JugglucoNG 5b54d443b).
+                retryDiscovery(peripheral, reason: "FF31/FF32 missing")
+                return
+            }
+        } else if service.uuid == SibionicsBattery.serviceCBUUID {
+            batteryLevelCharacteristic = chars.first(where: { $0.uuid == SibionicsBattery.levelCharacteristicCBUUID })
+            trace("GS3 standard battery characteristic available=%{public}@", log: statusLog, category: ConstantsLog.categoryBlueToothTransmitter, type: .info, (batteryLevelCharacteristic != nil).description)
         } else if service.uuid == CBUUID(string: Self.deviceInformationUUIDString) {
             serialCharacteristic = chars.first(where: { $0.uuid == GS3Identity.serialNumberString })
         }
@@ -228,6 +272,10 @@ final class CGMSibionicsGS3Transmitter: BluetoothTransmitter, CGMTransmitter {
     }
 
     override func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
+        if isCurrent(peripheral), characteristic.uuid == SibionicsBattery.levelCharacteristicCBUUID, batteryReadPurpose != nil {
+            handleBatteryRead(value: characteristic.value, error: error)
+            return
+        }
         if isCurrent(peripheral), characteristic.uuid == GS3Identity.serialNumberString,
            phase == .readingIdentity {
             identityReadWork?.cancel(); identityReadWork = nil
@@ -257,12 +305,12 @@ final class CGMSibionicsGS3Transmitter: BluetoothTransmitter, CGMTransmitter {
         guard isCurrent(peripheral), characteristic.uuid == CBUUID(string: Self.notifyUUIDString) else { return }
         if characteristic.isNotifying {
             notifyReady = true
-            startHandshake()
+            startHandshakeAfterBatterySetup()
         } else if error != nil {
             // CCCD write refused; the handshake can still proceed (acks arrive as writes).
             setStatus("CCCD write refused; starting handshake anyway")
             notifyReady = true
-            startHandshake()
+            startHandshakeAfterBatterySetup()
         }
     }
 
@@ -385,6 +433,7 @@ final class CGMSibionicsGS3Transmitter: BluetoothTransmitter, CGMTransmitter {
                 lastPageMs = nowMs()
                 scheduleStaleDataCheck()
                 armLinkWatchdog()
+                scheduleBatteryRefreshAfterStreaming()
                 if latestReadingTimeMs <= 0 || nowMs() - latestReadingTimeMs > Self.currentFreshMs {
                     setStatus(waitingForDataStatus())
                 }
@@ -633,7 +682,7 @@ final class CGMSibionicsGS3Transmitter: BluetoothTransmitter, CGMTransmitter {
             } else {
                 sensorAge = nil
             }
-            self.cgmDelegate?.cgmTransmitterInfoReceived(glucoseData: &glucose, transmitterBatteryInfo: nil, sensorAge: sensorAge)
+            self.cgmDelegate?.cgmTransmitterInfoReceived(glucoseData: &glucose, transmitterBatteryInfo: lastBatteryPercent >= 0 ? .percentage(percentage: lastBatteryPercent) : nil, sensorAge: sensorAge)
         }
     }
 
@@ -680,6 +729,141 @@ final class CGMSibionicsGS3Transmitter: BluetoothTransmitter, CGMTransmitter {
         }
         reconnectWork = work
         runOnCentralQueue(after: delay) { if !work.isCancelled { work.perform() } }
+    }
+
+    // MARK: - Standard Battery Service (JugglucoNG feature/sibionics-battery-info)
+
+    /// Requests a fresh optional battery telemetry read without reconnecting.
+    func requestBatteryRefresh() -> Bool {
+        guard canOperate, phase == .streaming, batteryLevelCharacteristic != nil,
+              batteryReadPurpose == nil, !manualBatteryRefreshQueued else { return false }
+        manualBatteryRefreshQueued = true
+        runOnCentralQueue { [weak self] in
+            guard let self else { return }
+            self.manualBatteryRefreshQueued = false
+            guard self.canOperate, self.phase == .streaming else { return }
+            if !self.batteryStabilizationComplete {
+                self.batteryStabilizationWork?.cancel()
+                self.batteryStabilizationScheduled = false
+            }
+            _ = self.requestBatteryRead(purpose: self.batteryStabilizationComplete ? .manual : .stabilization)
+        }
+        return true
+    }
+
+    /// The CCCD confirmation leads into one optional battery read; the handshake waits for
+    /// it (or its timeout) so setup reads never interleave with protocol traffic.
+    private func startHandshakeAfterBatterySetup() {
+        if requestBatteryRead(purpose: .setup) { return }
+        startHandshake()
+    }
+
+    private func requestBatteryRead(purpose: SibionicsBatteryReadPurpose) -> Bool {
+        guard canOperate, let peripheral = activePeripheral, let characteristic = batteryLevelCharacteristic else { return false }
+        if batteryReadPurpose != nil { return false }
+        if purpose != .setup, phase != .streaming { return false }
+        batteryReadPurpose = purpose
+        peripheral.readValue(for: characteristic)
+        armBatteryReadTimeout(purpose: purpose)
+        return true
+    }
+
+    private func armBatteryReadTimeout(purpose: SibionicsBatteryReadPurpose) {
+        batteryReadTimeoutWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.batteryReadPurpose == purpose else { return }
+            self.batteryReadPurpose = nil
+            self.batteryReadTimeoutWork = nil
+            trace("GS3 standard battery read timed out (purpose=%{public}@)", log: self.statusLog, category: ConstantsLog.categoryBlueToothTransmitter, type: .info, String(describing: purpose))
+            self.finishBatteryRead(purpose: purpose, percent: nil)
+        }
+        batteryReadTimeoutWork = work
+        runOnCentralQueue(after: SibionicsBattery.readTimeout) { if !work.isCancelled { work.perform() } }
+    }
+
+    private func handleBatteryRead(value: Data?, error: Error?) {
+        guard let purpose = batteryReadPurpose else { return }
+        batteryReadPurpose = nil
+        batteryReadTimeoutWork?.cancel(); batteryReadTimeoutWork = nil
+        let percent = error == nil ? SibionicsBattery.parsePercent(value) : nil
+        if let percent {
+            lastBatteryPercent = percent
+            trace("GS3 standard battery level=%{public}d%%", log: statusLog, category: ConstantsLog.categoryBlueToothTransmitter, type: .info, percent)
+        } else {
+            trace("GS3 standard battery read failed (bytes=%{public}d)", log: statusLog, category: ConstantsLog.categoryBlueToothTransmitter, type: .info, value?.count ?? 0)
+        }
+        finishBatteryRead(purpose: purpose, percent: percent)
+    }
+
+    private func finishBatteryRead(purpose: SibionicsBatteryReadPurpose, percent: Int?) {
+        if purpose == .setup || purpose == .stabilization {
+            batterySessionAttemptCount += 1
+            if let percent { batterySessionSamples.append(percent) }
+            let decision = SibionicsBattery.stabilizationDecision(attemptCount: batterySessionAttemptCount, successfulSamples: batterySessionSamples)
+            trace("GS3 battery stabilization=%{public}@ attempts=%{public}d samples=%{public}@", log: statusLog, category: ConstantsLog.categoryBlueToothTransmitter, type: .info, String(describing: decision), batterySessionAttemptCount, batterySessionSamples.map(String.init).joined(separator: ","))
+            switch decision {
+            case .cont:
+                if phase == .streaming { scheduleBatteryStabilization() }
+            case .stable, .exhausted:
+                batteryStabilizationComplete = true
+                schedulePeriodicBatteryRefresh(resetDelay: true)
+            }
+        } else {
+            schedulePeriodicBatteryRefresh(resetDelay: true)
+        }
+        if purpose == .setup { startHandshake() }
+    }
+
+    private func scheduleBatteryRefreshAfterStreaming() {
+        guard batteryLevelCharacteristic != nil, batteryReadPurpose == nil else { return }
+        if batteryStabilizationComplete {
+            schedulePeriodicBatteryRefresh()
+        } else {
+            scheduleBatteryStabilization()
+        }
+    }
+
+    private func scheduleBatteryStabilization() {
+        guard !batteryStabilizationScheduled else { return }
+        batteryStabilizationScheduled = true
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.batteryStabilizationScheduled = false
+            guard self.canOperate, self.phase == .streaming, !self.batteryStabilizationComplete else { return }
+            _ = self.requestBatteryRead(purpose: .stabilization)
+        }
+        batteryStabilizationWork = work
+        runOnCentralQueue(after: SibionicsBattery.stabilizationInterval) { if !work.isCancelled { work.perform() } }
+    }
+
+    private func schedulePeriodicBatteryRefresh(resetDelay: Bool = false) {
+        guard batteryLevelCharacteristic != nil else { return }
+        if batteryPeriodicScheduled, !resetDelay { return }
+        batteryPeriodicWork?.cancel()
+        batteryPeriodicScheduled = true
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.batteryPeriodicScheduled = false
+            guard self.canOperate, self.phase == .streaming else { return }
+            _ = self.requestBatteryRead(purpose: .periodic)
+        }
+        batteryPeriodicWork = work
+        runOnCentralQueue(after: SibionicsBattery.periodicInterval) { if !work.isCancelled { work.perform() } }
+    }
+
+    /// Clears the per-connection battery state (lastBatteryPercent intentionally survives
+    /// reconnects until a fresh read replaces it), mirroring the Kotlin resetBatterySession.
+    private func resetBatterySession() {
+        batteryReadPurpose = nil
+        batteryStabilizationComplete = false
+        batterySessionAttemptCount = 0
+        batterySessionSamples.removeAll()
+        batteryStabilizationScheduled = false
+        batteryPeriodicScheduled = false
+        manualBatteryRefreshQueued = false
+        batteryReadTimeoutWork?.cancel(); batteryReadTimeoutWork = nil
+        batteryStabilizationWork?.cancel(); batteryStabilizationWork = nil
+        batteryPeriodicWork?.cancel(); batteryPeriodicWork = nil
     }
 
     // MARK: - Persistence
@@ -766,12 +950,15 @@ final class CGMSibionicsGS3Transmitter: BluetoothTransmitter, CGMTransmitter {
         identityReadWork = nil; reconnectWork = nil
         delivery.invalidate()
         session = nil; phase = .discovering; identityMac = nil
-        writeCharacteristic = nil; notifyCharacteristic = nil; serialCharacteristic = nil
+        writeCharacteristic = nil; notifyCharacteristic = nil; serialCharacteristic = nil; batteryLevelCharacteristic = nil
         notifyReady = false; beganConnection = false
         pendingWrites.removeAll(); writeInFlight = false; stepTimeoutKey = ""
         activePeripheral = nil; retries = 0
+        discoveryTimeoutWork?.cancel(); discoveryTimeoutWork = nil
+        discoveryPending = false; discoveryRetries = 0
         historyRetryPending = false
         lastFrameMs = 0; lastPageMs = 0
+        resetBatterySession()
     }
 
     private func retryResponse(_ message: String) {
@@ -779,6 +966,38 @@ final class CGMSibionicsGS3Transmitter: BluetoothTransmitter, CGMTransmitter {
         retries += 1
         setStatus(message)
         if retries > 3 { recoverConnection("\(message); reconnecting") }
+    }
+
+    /// Re-run discovery up to twice, three seconds apart, then give the link up
+    /// (JugglucoNG 5b54d443b). A refused, failed or incomplete layout all retry.
+    private func retryDiscovery(_ peripheral: CBPeripheral, reason: String) {
+        guard canOperate, phase == .discovering else { return }
+        if discoveryRetries < Self.discoveryMaxRetries {
+            discoveryRetries += 1
+            setStatus("\(reason); service discovery retry \(discoveryRetries)")
+            trace("GS3 %{public}@; service discovery retry %{public}d", log: statusLog, category: ConstantsLog.categoryBlueToothTransmitter, type: .info, reason, discoveryRetries)
+            let attempt = discoveryRetries
+            runOnCentralQueue(after: Self.discoveryRetryDelay) { [weak self] in
+                guard let self, self.canOperate, self.phase == .discovering, self.discoveryRetries == attempt else { return }
+                self.discoveryPending = true
+                self.armDiscoveryTimeout()
+                peripheral.discoverServices(Self.serviceCBUUIDs)
+            }
+            return
+        }
+        recoverConnection("\(reason); service discovery failed")
+    }
+
+    /// One discovery at a time, and never wait forever for its callback: a silent
+    /// discovery closes the link before retrying (JugglucoNG 5b54d443b).
+    private func armDiscoveryTimeout() {
+        discoveryTimeoutWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.canOperate, self.phase == .discovering, self.discoveryPending else { return }
+            self.recoverConnection("service discovery timeout")
+        }
+        discoveryTimeoutWork = work
+        runOnCentralQueue(after: Self.discoveryTimeout) { if !work.isCancelled { work.perform() } }
     }
 
     private func recoverConnection(_ message: String) {
@@ -799,6 +1018,8 @@ final class CGMSibionicsGS3Transmitter: BluetoothTransmitter, CGMTransmitter {
     private func halt(_ message: String) {
         delivery.stop()
         staleDataWork?.cancel(); linkWatchdogWork?.cancel(); stepTimeoutWork?.cancel()
+        batteryLevelCharacteristic = nil
+        resetBatterySession()
         setStatus(message)
         stopScanning()
         disconnect()

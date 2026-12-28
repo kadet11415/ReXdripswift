@@ -91,6 +91,8 @@ final class OttaiNetSecurityTests: XCTestCase {
         var status = 200
         var beforeExchange: (([String: Any]) -> OttaiNetSecurity.Reply?)?
         var sent: ((String, String, [String: String], [String: String], String?) throws -> Void)?
+        let identityHeader: String
+        let identityHeaders: [String: String]?
         lazy var client = OttaiNetSecurity(owner: fixture["deviceId"] as! String, exchange: { request in
             self.exchanges += 1
             if let override = self.beforeExchange?(request) { return override }
@@ -99,14 +101,17 @@ final class OttaiNetSecurityTests: XCTestCase {
             self.sends += 1
             try self.sent?(method, path, headers, query, body)
             return .init(status: self.status, json: self.reply)
-        }, clock: { self.time }, keyPair: {
+        }, identityHeader: identityHeader, identityHeaders: identityHeaders,
+           clock: { self.time }, keyPair: {
             try P256.KeyAgreement.PrivateKey(rawRepresentation: Data(repeating: 0, count: 31) + Data([1]))
         }, randomBytes: { count in
             self.randomCall += 1
             return Data((0..<count).map { UInt8(self.randomCall * 16 + $0) })
         })
-        init(_ fixture: [String: Any]) {
+        init(_ fixture: [String: Any], identityHeader: String = "webDeviceId", identityHeaders: [String: String]? = nil) {
             self.fixture = fixture
+            self.identityHeader = identityHeader
+            self.identityHeaders = identityHeaders
             time = (fixture["now"] as! NSNumber).int64Value
             exchangeReply = fixture["exchangeResponse"] as! [String: Any]
             reply = fixture["response"] as! [String: Any]
@@ -201,5 +206,97 @@ final class OttaiNetSecurityTests: XCTestCase {
         XCTAssertEqual(h.sends, 1)
         let empty = OttaiNetSecurity(owner: "synthetic", exchange: { _ in .init(status: 200, json: nil) }, send: { _, _, _, _, _ in XCTFail(); return .init(status: 200, json: nil) })
         XCTAssertThrowsError(try empty.request(method: "GET", path: "/user/apiToken"))
+    }
+
+    func testExchangeAcceptsUnpaddedAndSignPrefixedServerCoordinates() throws {
+        // Deterministic secp256r1 scalar d=379: its affine X begins with 0x00 (31 bytes
+        // when unpadded) and its affine Y has the MSB set (33 bytes with a sign prefix).
+        let serverPriv = try P256.KeyAgreement.PrivateKey(rawRepresentation: Data(repeating: 0, count: 30) + Data([0x01, 0x7B]))
+        let raw = serverPriv.publicKey.rawRepresentation
+        let x = Data(raw.prefix(32)), y = Data(raw.suffix(32))
+        XCTAssertEqual(x.first, 0)
+        XCTAssertGreaterThanOrEqual(y.first!, 0x80)
+        let x31 = Data(x.dropFirst())
+        let y33 = Data([0]) + y
+        let f = fixture
+        let deviceId = f["deviceId"] as! String
+        let now = (f["now"] as! NSNumber).int64Value
+        let expires = (f["expires"] as! NSNumber).int64Value
+        let secretId = "coord-edge-secret"
+        let clientKey = try P256.KeyAgreement.PrivateKey(rawRepresentation: Data(repeating: 0, count: 31) + Data([1]))
+        let shared = try clientKey.sharedSecretFromKeyAgreement(with: serverPriv.publicKey)
+        let derived = shared.hkdfDerivedSymmetricKey(using: SHA256.self, salt: Data(secretId.utf8),
+            sharedInfo: Data("\(deviceId)#\(expires)#\(secretId)".utf8), outputByteCount: 64)
+        let aes = SymmetricKey(data: derived.withUnsafeBytes { Data($0.prefix(32)) })
+        let aad = Data("\(deviceId)|\(secretId)".utf8)
+        let respIv = Data(repeating: 9, count: 12)
+        for (xBytes, yBytes) in [(x31, y), (x31, y33)] {
+            let sxB64 = xBytes.base64EncodedString(), syB64 = yBytes.base64EncodedString()
+            let sig = OttaiNetSecurity.sha256(deviceId + sxB64 + syB64 + String(now))
+            let iv = Data(repeating: 5, count: 12)
+            let box = try AES.GCM.seal(Data((sxB64 + syB64).utf8), using: aes, nonce: AES.GCM.Nonce(data: iv), authenticating: aad)
+            let respBox = try AES.GCM.seal(Data(#"{"code":"OK","data":null}"#.utf8), using: aes, nonce: AES.GCM.Nonce(data: respIv), authenticating: aad)
+            let h = Harness(f)
+            h.exchangeReply = ["code": "OK", "data": ["serverPubKeyX": sxB64, "serverPubKeyY": syB64,
+                "serverTimestamp": now, "serverSignature": sig, "expireTime": String(expires), "secretId": secretId,
+                "iv": iv.base64EncodedString(), "ciphertext": box.ciphertext.base64EncodedString(), "authTag": box.tag.base64EncodedString()]]
+            h.reply = ["code": "OK", "cipherSecretId": secretId, "cipherNonce": respIv.base64EncodedString(),
+                "cipherText": respBox.ciphertext.base64EncodedString(), "cipherMac": respBox.tag.base64EncodedString()]
+            _ = try h.get()
+        }
+        // Invalid coordinate lengths (empty, 34 bytes, non-zero-prefixed 33 bytes, all-zero) must still fail.
+        for bad in [Data(), Data(repeating: 1, count: 34), Data(repeating: 1, count: 33), Data(repeating: 0, count: 32)] {
+            let h = Harness(f)
+            var data = h.exchangeReply["data"] as! [String: Any]
+            data["serverPubKeyX"] = bad.base64EncodedString()
+            h.exchangeReply["data"] = data
+            XCTAssertThrowsError(try h.get()) { error in
+                XCTAssertEqual((error as? OttaiSecureTransportFailure)?.diagnostic, "secure_exchange_crypto")
+            }
+        }
+    }
+
+    func testCipherIdentityEncryptsEightHeadersInOfficialOrderWithIdentityV1KeyAndSecretIdAad() throws {
+        let f = fixture
+        let deviceId = f["deviceId"] as! String
+        var captured: [String: String]?
+        let h = Harness(f, identityHeaders: ["deviceId": deviceId, "versionName": "1.53.5", "ua": "Android",
+                                             "deviceModel": "SM-A205F/DS", "packageName": "com.ottai.seas"])
+        h.sent = { _, _, headers, _, _ in captured = headers }
+        XCTAssertEqual(try OttaiNetSecurity.string(h.get().json?["code"]), "OK")
+        let parts = try XCTUnwrap(captured?["cipherIdentity"]).split(separator: ".")
+        XCTAssertEqual(parts.count, 3)
+        // Independently derive the session AES key from the fixture exchange, then identity:v1.
+        let exData = (f["exchangeResponse"] as! [String: Any])["data"] as! [String: Any]
+        let sx = try XCTUnwrap(Data(base64Encoded: exData["serverPubKeyX"] as! String))
+        let sy = try XCTUnwrap(Data(base64Encoded: exData["serverPubKeyY"] as! String))
+        let clientKey = try P256.KeyAgreement.PrivateKey(rawRepresentation: Data(repeating: 0, count: 31) + Data([1]))
+        let shared = try clientKey.sharedSecretFromKeyAgreement(with: P256.KeyAgreement.PublicKey(rawRepresentation: sx + sy))
+        let secretId = exData["secretId"] as! String
+        let expires = OttaiNetSecurity.string(exData["expireTime"])
+        let sessionKeys = shared.hkdfDerivedSymmetricKey(using: SHA256.self, salt: Data(secretId.utf8),
+            sharedInfo: Data("\(deviceId)#\(expires)#\(secretId)".utf8), outputByteCount: 64)
+        let sessionAes = SymmetricKey(data: sessionKeys.withUnsafeBytes { Data($0.prefix(32)) })
+        let idKey = SymmetricKey(data: OttaiNetSecurity.hkdf32(ikm: sessionAes.withUnsafeBytes { Data($0) },
+            salt: Data(secretId.utf8), info: Data("identity:v1".utf8)))
+        let nonce = try XCTUnwrap(Data(base64Encoded: String(parts[0])))
+        let ct = try XCTUnwrap(Data(base64Encoded: String(parts[1])))
+        let tag = try XCTUnwrap(Data(base64Encoded: String(parts[2])))
+        XCTAssertEqual(nonce.count, 12)
+        XCTAssertEqual(tag.count, 16)
+        let plain = try AES.GCM.open(AES.GCM.SealedBox(nonce: AES.GCM.Nonce(data: nonce), ciphertext: ct, tag: tag),
+                                     using: idKey, authenticating: Data(secretId.utf8))
+        let text = try XCTUnwrap(String(data: plain, encoding: .utf8))
+        XCTAssertFalse(text.contains("\\/"), "Slash must not be escaped like org.json")
+        XCTAssertEqual(try JSONSerialization.jsonObject(with: plain) as? [String],
+                       ["1", deviceId, "", "", "", "1.53.5", "Android", "SM-A205F/DS", "com.ottai.seas"])
+    }
+
+    func testDuplicateCaseInsensitiveIdentityHeadersAreRejected() {
+        let h = Harness(fixture, identityHeaders: ["deviceId": "a", "deviceid": "b"])
+        XCTAssertThrowsError(try h.get()) { error in
+            XCTAssertEqual((error as? OttaiSecureTransportFailure)?.diagnostic, "secure_identity_duplicate")
+        }
+        XCTAssertEqual(h.sends, 0)
     }
 }

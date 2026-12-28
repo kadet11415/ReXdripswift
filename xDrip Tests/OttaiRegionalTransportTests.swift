@@ -10,7 +10,8 @@ final class OttaiRegionalTransportTests: XCTestCase {
     /// Synthetic server independently derives ECDH keys and authenticates the production HTTP request.
     private final class Server {
         let cn: Bool
-        init(cn: Bool = false) { self.cn = cn }
+        let globalPhone: Bool
+        init(cn: Bool = false, globalPhone: Bool = false) { self.cn = cn; self.globalPhone = globalPhone }
         var exchanges = 0, applications = 0
         var owners: [String] = [], clientKeys: [String] = []
         var urls: [String] = [], methods: [String] = []
@@ -22,6 +23,7 @@ final class OttaiRegionalTransportTests: XCTestCase {
         var key: SymmetricKey!, signing: SymmetricKey!
         var secret = "", owner = ""
         var sawEncodedPlus = false
+        var clearIdentities: [[String]] = []
 
         func send(_ method: String, _ url: String, _ body: String?, _ headers: [String: String]) throws -> OttaiNetSecurity.Reply {
             urls.append(url); allHeaders.append(headers)
@@ -29,8 +31,8 @@ final class OttaiRegionalTransportTests: XCTestCase {
             if parts.path.hasSuffix("/security/exchangeKey") {
                 exchanges += 1
                 if failExchange { throw OttaiSecureTransportFailure(diagnostic: "synthetic-network") }
-                if cn {
-                    // Pin CN exchange gets deviceId; cipherUserId appears only on application requests.
+                if cn || globalPhone {
+                    // Pin CN/Global exchange gets deviceId; cipherUserId appears only on application requests.
                     XCTAssertNil(headers["webDeviceId"])
                     XCTAssertNil(headers["cipherUserId"])
                     owner = try XCTUnwrap(headers["deviceId"])
@@ -55,10 +57,20 @@ final class OttaiRegionalTransportTests: XCTestCase {
             }
             applications += 1; methods.append(method)
             if failRequest { throw OttaiSecureTransportFailure(diagnostic: "synthetic-network") }
-            if cn {
+            if cn || globalPhone {
                 XCTAssertEqual(headers["cipherUserId"], owner)
                 XCTAssertNil(headers["webDeviceId"])
             } else { XCTAssertEqual(headers["webDeviceId"], owner) }
+            if globalPhone {
+                let rawId = try XCTUnwrap(headers["cipherIdentity"]).split(separator: ".")
+                XCTAssertEqual(rawId.count, 3)
+                let idKey = SymmetricKey(data: OttaiNetSecurity.hkdf32(ikm: key.withUnsafeBytes { Data($0) },
+                    salt: Data(secret.utf8), info: Data("identity:v1".utf8)))
+                let idBox = try AES.GCM.SealedBox(nonce: AES.GCM.Nonce(data: XCTUnwrap(Data(base64Encoded: String(rawId[0])))),
+                    ciphertext: XCTUnwrap(Data(base64Encoded: String(rawId[1]))), tag: XCTUnwrap(Data(base64Encoded: String(rawId[2]))))
+                let idPlain = try AES.GCM.open(idBox, using: idKey, authenticating: Data(secret.utf8))
+                clearIdentities.append(try XCTUnwrap(JSONSerialization.jsonObject(with: idPlain) as? [String]))
+            }
             XCTAssertEqual(headers["cipherSecretId"], secret)
             XCTAssertEqual(headers["cipherSeq"], "1", "A new HTTP operation owns a fresh channel")
             var envelope: [String: String] = [:]
@@ -249,6 +261,28 @@ final class OttaiRegionalTransportTests: XCTestCase {
                     "https://api.ottai.com/cgm/app/server/user/getUser"] {
             XCTAssertThrowsError(try OttaiSecureHTTP.send("GET", url: url, body: nil, headers: cnHeaders))
         }
+    }
+
+    func testGlobalPhoneUses1535HeadersCipherUserIdAndAuthenticatedCipherIdentity() throws {
+        let server = Server(globalPhone: true)
+        let deviceID = "ottai:a:g:ABCDEFGHIJKLMNOPQRSTUVWXYZ012345"
+        var common = OttaiGlobalContract.headers(deviceID: deviceID, timestamp: 123, accessToken: "synthetic-token",
+            deviceModel: "Pixel 8 Pro", locale: Locale(identifier: "en"), timeZone: TimeZone(identifier: "UTC")!)
+        common["productModel"] = "M8"
+        let reply = try OttaiRegionalTransport.request("POST", url: origin + "/device/validateDeviceByMacV3",
+            body: "{\"mac\":\"001122334455\",\"signature\":\"synthetic-sig\"}", headers: common, send: server.send)
+        XCTAssertEqual(reply.json?["code"] as? String, "OK")
+        XCTAssertEqual(server.exchanges, 1)
+        XCTAssertEqual(server.applications, 1)
+        XCTAssertNil(server.allHeaders.first?["cipherIdentity"], "The anonymous exchange carries no cipherIdentity")
+        let actual = try XCTUnwrap(server.allHeaders.last)
+        XCTAssertEqual(actual["versionName"], "1.53.5")
+        XCTAssertEqual(actual["versionCode"], "264626")
+        XCTAssertEqual(actual["ua"], "Android")
+        XCTAssertEqual(actual["productModel"], "M8")
+        XCTAssertEqual(actual["cipherUserId"], deviceID)
+        XCTAssertNil(actual["webDeviceId"])
+        XCTAssertEqual(server.clearIdentities, [["1", deviceID, "", "", "", "1.53.5", "Android", "Pixel 8 Pro", "com.ottai.seas"]])
     }
 
 }

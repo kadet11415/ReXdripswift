@@ -141,12 +141,18 @@ extension OttaiCloudClient {
         return .init(status: outCode, json: jsonObj)
     }
 
+    /// Bounded machine-code filter for cloud failure text (JugglucoNG 76bdeb6e0): keeps
+    /// identifiers and short signed numbers, drops free-form server text.
+    static func sanitizeDiagnosticCode(_ code: String) -> String {
+        code.range(of: "^(?:[A-Za-z][A-Za-z0-9_]{0,95}|-?[0-9]{1,10})$", options: .regularExpression) == nil ? "" : code
+    }
+
     static func decodeRequestResult(status: Int, body jsonObj: [String: Any]?) -> RequestResult {
         let bizCode = anyToString(jsonObj?["code"])
         let bizMsg = anyToString(jsonObj?["message"]).nilIfEmpty ?? anyToString(jsonObj?["msg"]).nilIfEmpty ?? anyToString(jsonObj?["detailMessage"])
         let bizOk = bizCode.isEmpty || bizCode == "200" || bizCode.caseInsensitiveEquals("OK")
         let failure: CloudFailure? = !(200 ... 299).contains(status) || !bizOk
-            ? CloudFailure(text: "http=\(status) biz=\(bizCode) \(String(bizMsg.prefix(120)))".trimmingCharacters(in: .whitespaces), code: bizCode, httpStatus: status)
+            ? CloudFailure(text: "http=\(status) biz=\(sanitizeDiagnosticCode(bizCode)) \(String(bizMsg.prefix(120)))".trimmingCharacters(in: .whitespaces), code: bizCode, httpStatus: status)
             : nil
         return RequestResult(body: jsonObj, failure: failure)
     }

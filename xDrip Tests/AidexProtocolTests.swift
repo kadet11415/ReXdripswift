@@ -94,6 +94,26 @@ final class AidexProtocolTests: XCTestCase {
         XCTAssertNil(AiDexSerialIdentity.canonicalFromAdvertisement("garbage!!"))
     }
 
+    /// RXC- — рекламный префикс новых партий AiDex (JugglucoNG 0cdf202c7):
+    /// серийник берётся из имени; MAC-fallback и крипто-деривация те же.
+    func testRxcUsesAdvertisedSerialForNewAndMacFallbackSensors() {
+        let name = "RXC-22222ABC9P"
+        let canonical = AiDexSerialIdentity.canonicalFromAdvertisement(name)
+        XCTAssertEqual(canonical, "X-22222ABC9P")
+        let recovered = AiDexSerialIdentity.advertisedProtocolSerialForMacFallback(
+            storedSensorId: "X-020000000001", address: "02:00:00:00:00:01", advertisedName: name)
+        XCTAssertEqual(recovered, "22222ABC9P")
+        // Продакшн нормализует серийник до key exchange (AidexSensor init).
+        for input in [name, canonical!, recovered!] {
+            let exchange = AidexKeyExchange(bareSerial: AiDexSerialIdentity.bareSerial(input))
+            XCTAssertEqual(exchange.bareSerial, "22222ABC9P")
+            XCTAssertEqual(exchange.challenge, SerialCrypto.deriveSecret("22222ABC9P"))
+        }
+        for invalid in ["RXCX-22222ABC9P", "RXC-1234567", "RXC-22222ABC9P-extra"] {
+            XCTAssertNil(AiDexSerialIdentity.canonicalFromAdvertisement(invalid), invalid)
+        }
+    }
+
     func testSerialIdentityBareSerialAndProductBrand() {
         XCTAssertEqual(AiDexSerialIdentity.bareSerial("AiDEX X-2222267V4E"), "2222267V4E")
         XCTAssertEqual(AiDexSerialIdentity.bareSerial("Aidex F-22222KWPGG"), "22222KWPGG")

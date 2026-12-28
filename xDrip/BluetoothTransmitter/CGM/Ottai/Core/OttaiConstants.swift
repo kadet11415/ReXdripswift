@@ -325,8 +325,8 @@ enum OttaiIdentity {
     static let chinaPhone = Wire(appName: "ottai", packageName: "com.ottai.tag", versionName: "1.55.0", versionCode: "263121")
     /// Watch identity used by the WATCH session-profile headers.
     static let watch = Wire(appName: "ottai-watch", packageName: "com.ottai.tag.watch", versionName: "1.1.0", versionCode: "244301")
-    /// Current Global phone session (ottai / com.ottai.seas).
-    static let globalPhone = Wire(appName: "ottai", packageName: "com.ottai.seas", versionName: "1.1.0", versionCode: "244301")
+    /// Current Global phone session (ottai / com.ottai.seas), 1.53.5 per JugglucoNG 76bdeb6e0.
+    static let globalPhone = Wire(appName: "ottai", packageName: "com.ottai.seas", versionName: "1.53.5", versionCode: "264626")
     /// Legacy Global phone session (ottai-seas / com.ottai.seas).
     static let globalPhoneLegacy = Wire(appName: "ottai-seas", packageName: "com.ottai.seas", versionName: "1.38.0", versionCode: "261721")
     /// CN secure-transport route override (versionName/versionCode on the CN route).

@@ -42,6 +42,35 @@ extension CGMOttaiTransmitter {
             }
             return
         }
+        // Live session-key monitor (JugglucoNG OttaiLiveSessionKeyMonitor): a co-resident
+        // app re-authenticating can rotate the sensor's AES-ECB key without dropping us;
+        // garbage dataNos must neither disable the ceiling nor emit, and three uncorroborated
+        // frames trigger a re-auth. History frames are not monitored.
+        if live {
+            let latestDataNo = OttaiParser.parseRecord(records.last!).dataNo
+            let knownDataNo = lastAcceptedDataNo >= 0 ? lastAcceptedDataNo : lastDataNo
+            let knownAtMs = lastAcceptedDataNo >= 0 ? lastAcceptedSampleMs : lastGlucoseAtMs
+            switch sessionKeyMonitor.observe(latestDataNo: latestDataNo, nowMs: receivedAtMs,
+                                              knownAcceptedDataNo: knownDataNo, knownAcceptedAtMs: knownAtMs) {
+            case .coherent:
+                break
+            case .incoherent:
+                restoreRecordSizeIfChanged(widthBeforeFrame)
+                trace("live incoherent dataNo=%{public}d (lastAccepted=%{public}d); holding frame", log: log, category: ConstantsLog.categoryCGMOttai, type: .error, latestDataNo, lastAcceptedDataNo)
+                return
+            case .staleSessionKey:
+                restoreRecordSizeIfChanged(widthBeforeFrame)
+                consecutiveStaleKeyRecoveries += 1
+                let delayMs = OttaiLiveSessionKeyMonitor.staleKeyReconnectDelayMs(attempt: consecutiveStaleKeyRecoveries)
+                staleKeyReconnectNotBeforeElapsedMs = Int64(ProcessInfo.processInfo.systemUptime * 1000) + Int64(delayMs)
+                trace("live suspected stale session key (attempt=%{public}d dataNo=%{public}d lastAccepted=%{public}d — another app may be connected); re-authenticating in %{public}d s", log: log, category: ConstantsLog.categoryCGMOttai, type: .error, consecutiveStaleKeyRecoveries, latestDataNo, lastAcceptedDataNo, delayMs / 1000)
+                afterDelay(Double(delayMs) / 1000.0) { [weak self] in
+                    self?.recoverAndReconnect("suspected stale session key")
+                }
+                return
+            }
+        }
+
         let activeMs = effectiveActiveTimeMs()
         let readings: [OttaiReading]
         if live {
@@ -50,8 +79,7 @@ extension CGMOttaiTransmitter {
             readings = records.map { OttaiParser.toReading($0, method: materials.method, coefficients: materials.coefficients, activeTimeMs: activeMs) }
         }
         if !live && OttaiOutputFilter.isMisframedFrame(readings) {
-            learnedRecordSize = widthBeforeFrame
-            OttaiRegistry.saveRecordSize(sensorId, widthBeforeFrame)
+            restoreRecordSizeIfChanged(widthBeforeFrame)
             trace("discarding misframed history; restoring record width=%{public}d", log: log, category: ConstantsLog.categoryCGMOttai, type: .error, widthBeforeFrame)
             if activeHistoryEndExclusive > 0 {
                 cancelHistoryWatchdog()
@@ -68,7 +96,7 @@ extension CGMOttaiTransmitter {
         if plausible.count < readings.count {
             trace("%{public}@ dropped %{public}d corrupt records dataNo>ceiling=%{public}d", log: log, category: ConstantsLog.categoryCGMOttai, type: .error, kind, readings.count - plausible.count, ceiling)
         }
-        noteCeilingOutcome(offered: readings.count, kept: plausible.count, ceiling: ceiling)
+        noteCeilingOutcome(offered: readings.count, kept: plausible.count, ceiling: ceiling, frontDataNo: OttaiParser.frontDataNo(payload), live: live)
         if live && !plausible.isEmpty { lastLiveFrameAtMs = receivedAtMs }
         if live, notification, let reading = plausible.last, reading.valid, reading.record.rawCurrent > 0 {
             lastLiveNotifyAtMs = receivedAtMs
@@ -91,7 +119,14 @@ extension CGMOttaiTransmitter {
         let newestDataNo = records.map { OttaiParser.parseRecord($0).dataNo }.max() ?? -1
         trace("%{public}@ decoded records=%{public}d newestDataNo=%{public}d emitted=%{public}d activeMs=%{public}@", log: log, category: ConstantsLog.categoryCGMOttai, type: .info, kind, records.count, newestDataNo, emitted.count, "\(effectiveActiveTimeMs())")
 
-        if !emitted.isEmpty { deliverOrBuffer(emitted) }
+        if !emitted.isEmpty {
+            deliverOrBuffer(emitted)
+            if live {
+                // Emitting proves the session key is healthy again (JugglucoNG: reset on emit).
+                consecutiveStaleKeyRecoveries = 0
+                staleKeyReconnectNotBeforeElapsedMs = 0
+            }
+        }
 
         if live {
             let liveDataNo = lastDataNo
@@ -347,14 +382,30 @@ extension CGMOttaiTransmitter {
         return lastDataNo > 0 ? lastDataNo + Self.maxReasonableDataNoAhead : Int.max
     }
 
-    func noteCeilingOutcome(offered: Int, kept: Int, ceiling: Int) {
+    func noteCeilingOutcome(offered: Int, kept: Int, ceiling: Int, frontDataNo: Int, live: Bool) {
         if offered <= 0 || ceiling == Int.max { return }
-        if kept > 0 { consecutiveCeilingFullDrops = 0; return }
-        consecutiveCeilingFullDrops += 1
+        if kept > 0 { consecutiveCeilingFullDrops = 0; lastCeilingDroppedDataNo = -1; return }
+        // A wrong-key payload rejects everything; only trust a ceiling drop when consecutive
+        // dropped payloads agree on a coherent counter region (JugglucoNG noteCeilingOutcome).
+        if OttaiLiveSessionKeyMonitor.isCoherentCeilingDrop(previousDataNo: lastCeilingDroppedDataNo, currentDataNo: frontDataNo, live: live) {
+            consecutiveCeilingFullDrops += 1
+        } else {
+            consecutiveCeilingFullDrops = 1
+        }
+        lastCeilingDroppedDataNo = frontDataNo
         if !ceilingDistrusted && consecutiveCeilingFullDrops >= Self.maxConsecutiveCeilingFullDrops {
             ceilingDistrusted = true
             trace("dataNo ceiling=%{public}d rejected %{public}d payloads in a row — distrusting it for this session", log: log, category: ConstantsLog.categoryCGMOttai, type: .error, ceiling, consecutiveCeilingFullDrops)
         }
+    }
+
+    /// Restore the learned record width after a frame that must not train the next one
+    /// (JugglucoNG restoreRecordSizeIfChanged).
+    func restoreRecordSizeIfChanged(_ width: Int) {
+        guard learnedRecordSize != width else { return }
+        learnedRecordSize = width
+        OttaiRegistry.saveRecordSize(sensorId, width)
+        trace("record size restored=%{public}d after a discarded frame", log: log, category: ConstantsLog.categoryCGMOttai, type: .info, width)
     }
 
     // MARK: - continuity check (spike filter)

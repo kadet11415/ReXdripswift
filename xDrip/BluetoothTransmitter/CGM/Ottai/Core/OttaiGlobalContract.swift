@@ -44,16 +44,23 @@ enum OttaiGlobalContract {
         return deviceIDPrefix + String((0..<32).map { _ in alphabet.randomElement()! })
     }
 
-    static func headers(deviceID: String, timestamp: Int64, accessToken: String, deviceModel: String) -> [String: String] {
-        // This is the complete common-header identity of the donor's verified
-        // GLOBAL_PHONE route. The secure transport supplies its versionCode and webDeviceId.
+    static func headers(deviceID: String, timestamp: Int64, accessToken: String, deviceModel: String,
+                        locale: Locale = .current, timeZone: TimeZone = .current) -> [String: String] {
+        // Ottai Global 1.53.5 phone identity (JugglucoNG 76bdeb6e0). appName stays "ottai"
+        // so tokens issued under the previous identity remain valid. The secure transport
+        // adds cipherUserId and cipherIdentity on top of these headers.
+        var country = locale.region?.identifier ?? ""
+        if country.isEmpty { country = "GB" }
         var result: [String: String] = [
-            "appName": appName, "packageName": packageName, "deviceId": deviceID,
-            "versionName": "1.1.0", "versionCode": "244301", "ua": "Android_Watch_Ottai_Arc",
+            "appName": appName, "packageName": packageName, "ua": "Android",
+            "deviceModel": deviceModel, "deviceId": deviceID,
+            "language": locale.language.languageCode?.identifier ?? "en",
+            "country": country, "region": country,
+            "timezone": String(timeZone.secondsFromGMT(for: Date(timeIntervalSince1970: Double(timestamp) / 1000))),
+            "timeZoneName": timeZone.identifier,
+            "unit": "mmol_L",
             "timestamp": String(timestamp), "traceId": UUID().uuidString.lowercased(),
-            "country": "zh_CN", "language": Locale.current.language.languageCode?.identifier ?? "en",
-            "timezone": String(TimeZone.current.secondsFromGMT()),
-            "timeZoneName": TimeZone.current.identifier
+            "versionName": "1.53.5", "versionCode": "264626"
         ]
         if !accessToken.isEmpty { result["Authorization"] = accessToken }
         return result

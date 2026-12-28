@@ -7,8 +7,8 @@ import Foundation
 /// партиями железа и никогда не должны решать, какая стратегия ключей
 /// паринга использует сенсор. Приложение намеренно держит одно стабильное
 /// пространство `X-` внутри, принимая любой однобуквенный generation-префикс
-/// из рекламы (X-, F-, G-… — включая склеенные формы «IndiaX-…», «VitaTok-…»
-/// и семейные слова AIDEX/LINX/LUMI/VISTA/SMART/INDIA/VITATOK).
+/// из рекламы (X-, F-, G-… — включая склеенные формы «IndiaX-…», «VitaTok-…»,
+/// семейные слова AIDEX/LINX/LUMI/VISTA/SMART/INDIA/VITATOK и префикс RXC-).
 enum AiDexSerialIdentity {
 
     static let canonicalPrefix = "X-"
@@ -24,9 +24,10 @@ enum AiDexSerialIdentity {
         options: [.caseInsensitive])
 
     /// Семейные слова; допускается склейка с generation-буквой («IndiaX-…»)
-    /// или её отсутствие («VitaTok-…», «Lumi-…»).
+    /// или её отсутствие («VitaTok-…», «Lumi-…»). RXC- — отдельный префикс
+    /// новых партий (JugglucoNG 0cdf202c7), без склейки.
     private static let familyPrefixed = try! NSRegularExpression(
-        pattern: "(?:^|\\s)(?:AIDEX|LINX|LUMI|VISTA|SMART|INDIA|VITATOK)\\s*(?:[A-Z]\\s*-|[-_])?\\s*([A-Z0-9]{8,14})(?=$|\\s)",
+        pattern: "(?:^|\\s)(?:RXC-|(?:AIDEX|LINX|LUMI|VISTA|SMART|INDIA|VITATOK)\\s*(?:[A-Z]\\s*-|[-_])?)\\s*([A-Z0-9]{8,14})(?=$|\\s)",
         options: [.caseInsensitive])
 
     /// Ребренды, чьё имя рекламирует продуктовую линейку (только для бейджа;
