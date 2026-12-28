@@ -220,7 +220,12 @@ final class AiDexCnCloudClient {
         if !token.isEmpty {
             request.setValue(token, forHTTPHeaderField: "x-token")
         }
-        request.httpBody = body.data(using: .utf8)
+        // Тело — RSA-envelope (Kotlin `encryptEnvelope`); plain-фолбэк при сбое шифрования.
+        if case let .success(envelope) = AiDexCnProtocol.encryptEnvelope(body) {
+            request.httpBody = envelope.data(using: .utf8)
+        } else {
+            request.httpBody = body.data(using: .utf8)
+        }
 
         let task = URLSession.shared.dataTask(with: request) { data, response, error in
             guard let data else {
