@@ -33,6 +33,13 @@ struct OttaiRecord {
     let temperatureC: Double
     /// The 12-byte record (00 00 ‖ dataNo ‖ 8 bytes).
     let recordBytes: [UInt8]
+    /// Seconds since activation in a 9-byte record. The glucose formula still uses runtimeSec.
+    var sensorElapsedSec: Int? = nil
+
+    var elapsedSec: Int { sensorElapsedSec ?? runtimeSec }
+    var gridOffsetMs: Int64 {
+        sensorElapsedSec == nil ? 0 : Int64(sensorElapsedSec! - dataNo * 60) * 1000
+    }
 }
 
 struct OttaiReading {
@@ -76,7 +83,22 @@ enum OttaiParser {
         }
         if let confirmed = confirmedRecordSize(deviceVersion), bodyLength >= confirmed { return confirmed }
         let (nine, eight) = recordSizeEvidence(payload)
-        return nine > eight ? bleRecordSizeE12 : bleRecordSize
+        if nine > eight { return bleRecordSizeE12 }
+        // One 9-byte record and seven extra bytes take as much space as two
+        // 8-byte records. The extra bytes can look like a second reading.
+        if bodyLength == 2 * bleRecordSize && nine == 1 && eight == 1 && onlyNineByteClockFits(payload) {
+            return bleRecordSizeE12
+        }
+        return bleRecordSize
+    }
+
+    /// Use this result for this packet only. A single record cannot teach us the size.
+    private static func onlyNineByteClockFits(_ payload: [UInt8]) -> Bool {
+        let shortRecords = frameRecordsAtWidth(payload, bleSize: bleRecordSize)
+        if shortRecords.contains(where: { isRecordSane(parseRecord($0)) }) { return false }
+        let nineRecords = frameRecordsAtWidth(payload, bleSize: bleRecordSizeE12)
+        guard nineRecords.count == 1, let record = nineRecords.first else { return false }
+        return parseFrameRecord(record, payload: payload, width: bleRecordSizeE12).sensorElapsedSec != nil
     }
 
     /// How many valid records the packet has when read as 9-byte and as 8-byte records,
@@ -194,9 +216,13 @@ enum OttaiParser {
     /// Split a decrypted packet into 12-byte records. Extra bytes at the end are
     /// ignored. Returns an empty list if there are no records.
     static func frameRecords(_ payload: [UInt8], deviceVersion: String = "", learned: Int? = nil) -> [[UInt8]] {
+        frameRecordsAtWidth(payload, bleSize: chooseRecordSize(payload, deviceVersion: deviceVersion, learned: learned))
+    }
+
+    /// Split a decrypted packet into 12-byte records at a known record width.
+    static func frameRecordsAtWidth(_ payload: [UInt8], bleSize: Int) -> [[UInt8]] {
         if payload.count <= headerSize { return [] }
         let front = frontDataNo(payload)
-        let bleSize = chooseRecordSize(payload, deviceVersion: deviceVersion, learned: learned)
         let nineByte = bleSize == bleRecordSizeE12
         let bodyLen = payload.count - headerSize
         let count = bodyLen / bleSize
@@ -233,6 +259,25 @@ enum OttaiParser {
         return out
     }
 
+    /// Count empty slots too, so we read the right bytes. The 9-byte clock lives in
+    /// the original packet, not in the transcoded 12-byte record.
+    static func parseFrameRecord(_ rec: [UInt8], payload: [UInt8], width: Int) -> OttaiRecord {
+        let record = parseRecord(rec)
+        if width != bleRecordSizeE12 { return record }
+        let slot = (record.dataNo - frontDataNo(payload)) & 0xFFFF
+        let pos = headerSize + slot * width + 4
+        if pos + 2 >= payload.count { return record }
+        let packed = le16(payload[pos], payload[pos + 1]) | ((Int(payload[pos + 2]) & 0xff) << 16)
+        let elapsed = packed >> 2
+        // We saw record zero 60 to 73 seconds after activation.
+        // Outside the second minute, keep the old time based on the record number.
+        let delta = elapsed - record.dataNo * 60
+        guard delta >= 60 && delta < 120 else { return record }
+        var out = record
+        out.sensorElapsedSec = elapsed
+        return out
+    }
+
     /// Read the fields of a 12-byte record.
     static func parseRecord(_ rec: [UInt8]) -> OttaiRecord {
         precondition(rec.count >= parserRecordSize, "record too short")
@@ -258,7 +303,11 @@ enum OttaiParser {
 
     /// Make a reading from one 12-byte record (no decryption here).
     static func toReading(_ rec12: [UInt8], method: String, coefficients: [Double], activeTimeMs: Int64) -> OttaiReading {
-        let record = parseRecord(rec12)
+        toReading(parseRecord(rec12), method: method, coefficients: coefficients, activeTimeMs: activeTimeMs)
+    }
+
+    /// Make a reading from an already parsed record (carries the sensor clock for 9-byte records).
+    static func toReading(_ record: OttaiRecord, method: String, coefficients: [Double], activeTimeMs: Int64) -> OttaiReading {
         let adjust: Double
         if method.trimmingCharacters(in: .whitespaces).isEmpty {
             adjust = 0.0
@@ -273,10 +322,10 @@ enum OttaiParser {
                     dataNo: record.dataNo,
                     voltage: record.voltage
                 ),
-                recordBytes: rec12
+                recordBytes: record.recordBytes
             )
         }
-        let monitorMs = activeTimeMs > 0 ? activeTimeMs + Int64(record.runtimeSec) * 1000 : 0
+        let monitorMs = activeTimeMs > 0 ? activeTimeMs + Int64(record.elapsedSec) * 1000 : 0
         return OttaiReading(record: record, adjustGlucose: adjust, monitorTimeMs: monitorMs, valid: isRecordSane(record))
     }
 }

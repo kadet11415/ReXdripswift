@@ -261,6 +261,8 @@ final class CGMOttaiTransmitter: BluetoothTransmitter, CGMTransmitter {
     var provisionalActiveTimeMs: Int64 = 0
     var streamStartTimeMs: Int64 = 0
     var streamStartReliable = false
+    /// Sensor-clock offset (ms) of the current 9-byte record grid, 0 when unknown or 8-byte.
+    var streamElapsedOffsetMs: Int64 = 0
     var pendingConfirmedStartMs: Int64 = 0
     var pendingConfirmedDataNo = -1
     var arrivalCorrection = OttaiArrivalStartCorrection()

@@ -16,6 +16,8 @@ final class OttaiCloudUploader {
     struct Sample: Codable {
         let dataNo: Int
         let runtimeSec: Int
+        /// Seconds since activation in a 9-byte record; nil for 8-byte records.
+        var sensorElapsedSec: Int? = nil
         let voltage: Int
         let rawCurrent: Int
         let temperatureC: Double
@@ -28,6 +30,8 @@ final class OttaiCloudUploader {
         /// The 12-byte record (00 00 ‖ dataNo ‖ 8 bytes) — sent as "origin".
         let originBytes: [UInt8]
         let live: Bool
+
+        var elapsedSec: Int { sensorElapsedSec ?? runtimeSec }
     }
 
     // MARK: - constants
@@ -115,6 +119,7 @@ final class OttaiCloudUploader {
         let sample = Sample(
             dataNo: reading.record.dataNo,
             runtimeSec: reading.record.runtimeSec,
+            sensorElapsedSec: reading.record.sensorElapsedSec,
             voltage: reading.record.voltage,
             rawCurrent: reading.record.rawCurrent,
             temperatureC: reading.record.temperatureC,
@@ -337,7 +342,7 @@ final class OttaiCloudUploader {
     static func dataListEntry(_ s: Sample, dataType: Int = dataTypeSensor) -> [String: Any] {
         let mmol = (s.mmol * 10).rounded() / 10
         return [
-            "runSec": s.runtimeSec,
+            "runSec": s.elapsedSec,
             "voltage": s.voltage,
             "timeAppReceive": s.receivedAtMs,
             "frontIdx": s.dataNo,

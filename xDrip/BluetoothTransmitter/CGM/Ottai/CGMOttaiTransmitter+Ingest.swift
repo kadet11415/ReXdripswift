@@ -29,7 +29,8 @@ extension CGMOttaiTransmitter {
         }
         let widthBeforeFrame = learnedRecordSize
         learnRecordSize(payload)
-        let records = OttaiParser.frameRecords(payload, deviceVersion: materials.deviceVersion, learned: heldRecordSize())
+        let width = OttaiParser.chooseRecordSize(payload, deviceVersion: materials.deviceVersion, learned: heldRecordSize())
+        let records = OttaiParser.frameRecordsAtWidth(payload, bleSize: width)
         if records.isEmpty {
             trace("%{public}@ no records payloadLen=%{public}d", log: log, category: ConstantsLog.categoryCGMOttai, type: .info, kind, payload.count)
             if live {
@@ -47,7 +48,7 @@ extension CGMOttaiTransmitter {
         // garbage dataNos must neither disable the ceiling nor emit, and three uncorroborated
         // frames trigger a re-auth. History frames are not monitored.
         if live {
-            let latestDataNo = OttaiParser.parseRecord(records.last!).dataNo
+            let latestDataNo = OttaiParser.parseFrameRecord(records.last!, payload: payload, width: width).dataNo
             let knownDataNo = lastAcceptedDataNo >= 0 ? lastAcceptedDataNo : lastDataNo
             let knownAtMs = lastAcceptedDataNo >= 0 ? lastAcceptedSampleMs : lastGlucoseAtMs
             switch sessionKeyMonitor.observe(latestDataNo: latestDataNo, nowMs: receivedAtMs,
@@ -74,9 +75,11 @@ extension CGMOttaiTransmitter {
         let activeMs = effectiveActiveTimeMs()
         let readings: [OttaiReading]
         if live {
-            readings = [OttaiParser.toReading(records.last!, method: materials.method, coefficients: materials.coefficients, activeTimeMs: activeMs)]
+            readings = [OttaiParser.toReading(OttaiParser.parseFrameRecord(records.last!, payload: payload, width: width), method: materials.method, coefficients: materials.coefficients, activeTimeMs: activeMs)]
         } else {
-            readings = records.map { OttaiParser.toReading($0, method: materials.method, coefficients: materials.coefficients, activeTimeMs: activeMs) }
+            readings = records.map {
+                OttaiParser.toReading(OttaiParser.parseFrameRecord($0, payload: payload, width: width), method: materials.method, coefficients: materials.coefficients, activeTimeMs: activeMs)
+            }
         }
         if !live && OttaiOutputFilter.isMisframedFrame(readings) {
             restoreRecordSizeIfChanged(widthBeforeFrame)
@@ -162,8 +165,10 @@ extension CGMOttaiTransmitter {
     /// the live buffer and fetch history up to it. No glucose is published.
     func handleEndedLiveBuffer(_ cipher: [UInt8]) {
         guard let payload = OttaiCrypto.decryptPayload(cipher, sessionKeyHex: sessionKeyHex) else { return }
-        let latest = OttaiParser.frameRecords(payload, deviceVersion: materials.deviceVersion, learned: heldRecordSize())
-            .map(OttaiParser.parseRecord).max { $0.dataNo < $1.dataNo }
+        let width = OttaiParser.chooseRecordSize(payload, deviceVersion: materials.deviceVersion, learned: heldRecordSize())
+        let latest = OttaiParser.frameRecordsAtWidth(payload, bleSize: width)
+            .map { OttaiParser.parseFrameRecord($0, payload: payload, width: width) }
+            .max { $0.dataNo < $1.dataNo }
         guard let latest = latest else {
             trace("ended live buffer has no records", log: log, category: ConstantsLog.categoryCGMOttai, type: .info)
             return
@@ -173,7 +178,8 @@ extension CGMOttaiTransmitter {
         // Only a confirmed activation time may date this backfill. A guessed time
         // would give wrong dates.
         if streamStartTimeMs <= 0 && materials.activeTimeMs > 0 {
-            _ = seedStreamTimeAnchor(latest.dataNo, materials.activeTimeMs + Int64(latest.runtimeSec) * 1000, "ended-live")
+            streamElapsedOffsetMs = latest.gridOffsetMs
+            _ = seedStreamTimeAnchor(latest.dataNo, materials.activeTimeMs + Int64(latest.elapsedSec) * 1000, "ended-live")
         }
         trace("ended live buffer indexed dataNo=%{public}d; glucose suppressed", log: log, category: ConstantsLog.categoryCGMOttai, type: .info, latest.dataNo)
         afterDelay(4.5) { [weak self] in
@@ -235,7 +241,13 @@ extension CGMOttaiTransmitter {
         }
         repairAheadLastDataNoIfNeeded(acceptedDataNo: r.record.dataNo, live: live)
         let advancesDataNo = r.record.dataNo > lastDataNo
-        let sampleMs = resolveSampleTimeMs(r, live: live, receivedAtMs: receivedAtMs)
+        var sampleMs = resolveSampleTimeMs(r, live: live, receivedAtMs: receivedAtMs)
+        // Repeat keeps its saved time, including the seconds of the first notification.
+        if sampleMs > 0 && !advancesDataNo && (r.record.sensorElapsedSec != nil || streamElapsedOffsetMs > 0) {
+            if let savedMs = previousSampleMs(r.record.dataNo), (!live || savedMs <= receivedAtMs) {
+                sampleMs = savedMs
+            }
+        }
         if sampleMs <= 0 {
             trace("no active-time anchor — skipping emit dataNo=%{public}d", log: log, category: ConstantsLog.categoryCGMOttai, type: .error, r.record.dataNo)
             return nil
@@ -255,7 +267,7 @@ extension CGMOttaiTransmitter {
             let monitorMs = r.monitorTimeMs
             let hintMs = monitorMs > 0 && monitorMs <= receivedAtMs && receivedAtMs - monitorMs <= Self.currentSampleFreshMs
                 ? monitorMs : receivedAtMs
-            offerConfirmedActiveTime(hintMs - Int64(r.record.dataNo) * Self.recordIntervalMs, dataNo: r.record.dataNo)
+            offerConfirmedActiveTime(hintMs - Int64(r.record.dataNo) * Self.recordIntervalMs - streamElapsedOffsetMs, dataNo: r.record.dataNo)
             if let corrected = arrivalCorrection.accept(anchor: streamStartTimeMs, counter: r.record.dataNo, received: receivedAtMs) {
                 streamStartTimeMs = corrected
             }
@@ -524,12 +536,47 @@ extension CGMOttaiTransmitter {
 
     func resolveSampleTimeMs(_ r: OttaiReading, live: Bool, receivedAtMs: Int64) -> Int64 {
         if live, let accepted = acceptedLiveTimes[r.record.dataNo] { return accepted }
+        // History can arrive first. Use the confirmed activation time plus
+        // the seconds in the packet, even if we already estimated record zero.
+        if !live && streamStartTimeMs == 0 && streamElapsedOffsetMs == 0 &&
+            materials.activeTimeMs > 0 && r.record.sensorElapsedSec != nil {
+            let monitorMs = materials.activeTimeMs + Int64(r.record.elapsedSec) * 1000
+            streamElapsedOffsetMs = r.record.gridOffsetMs
+            return seedStreamTimeAnchor(r.record.dataNo, monitorMs, "monitor")
+        }
         if streamStartTimeMs > 0 && (streamStartReliable || !live) {
-            let anchored = streamStartTimeMs + Int64(r.record.dataNo) * Self.recordIntervalMs
+            let anchored = streamSampleMs(r.record)
+            if live && receivedAtMs > 0 && anchored > receivedAtMs {
+                // Dating only: dated at arrival; the anchor itself is left to correct.
+                return receivedAtMs
+            }
             return live && receivedAtMs > 0 ? min(anchored, receivedAtMs) : anchored
         }
         if live && receivedAtMs > 0 && r.record.dataNo >= 0 {
-            let monitorMs = r.monitorTimeMs
+            streamElapsedOffsetMs = r.record.gridOffsetMs
+            // Use a known activation time. If it is missing, estimate it
+            // from the first live reading. The cgm-info time can change.
+            let monitorMs: Int64
+            if streamElapsedOffsetMs == 0 || materials.activeTimeMs > 0 {
+                monitorMs = r.monitorTimeMs
+            } else if activationCommandSentAtMs > 0 {
+                monitorMs = activationCommandSentAtMs + Int64(r.record.elapsedSec) * 1000
+            } else {
+                monitorMs = 0
+            }
+            // Older versions may have saved the time of record zero as the start.
+            // If we already used the sensor clock, an early packet must not undo the delay.
+            let legacyMs = monitorMs - streamElapsedOffsetMs
+            if materials.activeTimeMs > 0 && streamElapsedOffsetMs > 0 && monitorMs > receivedAtMs &&
+                legacyMs <= receivedAtMs && receivedAtMs - legacyMs <= Self.currentSampleFreshMs {
+                let previousNo = lastDataNo
+                let previousMs = previousSampleMs(previousNo)
+                let previousLegacyMs = materials.activeTimeMs + Int64(previousNo) * Self.recordIntervalMs
+                if previousMs == nil || previousMs! - previousLegacyMs < Self.recordIntervalMs / 2 {
+                    streamElapsedOffsetMs = 0
+                    return seedStreamTimeAnchor(r.record.dataNo, legacyMs, "legacy-grid", reliable: true, receivedAtMs: receivedAtMs)
+                }
+            }
             if monitorMs > 0 && monitorMs <= receivedAtMs && receivedAtMs - monitorMs <= Self.currentSampleFreshMs {
                 return seedStreamTimeAnchor(r.record.dataNo, monitorMs, "monitor-live", reliable: true, receivedAtMs: receivedAtMs)
             }
@@ -543,9 +590,25 @@ extension CGMOttaiTransmitter {
         }
         let activeMs = effectiveActiveTimeMs()
         if activeMs > 0 {
-            return seedStreamTimeAnchor(r.record.dataNo, activeMs + Int64(r.record.runtimeSec) * 1000, "active")
+            return seedStreamTimeAnchor(r.record.dataNo, activeMs + Int64(r.record.elapsedSec) * 1000, "active")
         }
         return r.monitorTimeMs
+    }
+
+    /// Sample time on the current stream grid: sensor clock when we have it, record-number grid otherwise.
+    func streamSampleMs(_ record: OttaiRecord) -> Int64 {
+        let offset = streamElapsedOffsetMs
+        if offset > 0, record.sensorElapsedSec != nil, abs(Int64(record.gridOffsetMs) - offset) < Self.recordIntervalMs / 2 {
+            return streamStartTimeMs - offset + Int64(record.sensorElapsedSec!) * 1000
+        }
+        return streamStartTimeMs + Int64(record.dataNo) * Self.recordIntervalMs
+    }
+
+    /// Previously saved time of a reading we already dated. Without the upstream dating
+    /// journal we only have the live-acceptance cache and the last accepted sample.
+    func previousSampleMs(_ dataNo: Int) -> Int64? {
+        if dataNo == lastAcceptedDataNo && lastAcceptedSampleMs > 0 { return lastAcceptedSampleMs }
+        return acceptedLiveTimes[dataNo]
     }
 
     func seedStreamTimeAnchor(_ dataNo: Int, _ sampleHintMs: Int64, _ reason: String, reliable: Bool = false, receivedAtMs: Int64 = 0) -> Int64 {
@@ -561,6 +624,8 @@ extension CGMOttaiTransmitter {
             streamStartTimeMs = start
             streamStartReliable = reliable
             arrivalCorrection.seed(start: start, arrivalStart: reliable && receivedAtMs > 0 ? receivedAtMs - Int64(dataNo) * Self.recordIntervalMs : 0)
+            // The grid anchor moves with the sensor clock; offer the corrected start too.
+            if reliable { offerConfirmedActiveTime(start - streamElapsedOffsetMs, dataNo: dataNo) }
             if old == 0 || abs(old - start) > Self.recordIntervalMs {
                 trace("stream time anchor dataNo=%{public}d start=%{public}@ source=%{public}@ reliable=%{public}@", log: log, category: ConstantsLog.categoryCGMOttai, type: .info, dataNo, "\(start / 1000)", reason, reliable.description)
             }
