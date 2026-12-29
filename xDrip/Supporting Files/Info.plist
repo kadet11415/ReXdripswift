@@ -48,6 +48,8 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>XDRIPDisplayVersion</key>
+	<string>$(XDRIP_DISPLAY_VERSION)</string>
 	<key>DisableLoopShare</key>
 	<string>$(DISABLE_LOOP_SHARE)</string>
 	<key>INAlternativeAppNames</key>

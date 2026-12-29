@@ -489,7 +489,16 @@ private struct SettingsAppBannerView: View {
     }
 
     private var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown"
+        let info = Bundle.main.infoDictionary
+        // Manual display version from Version.xcconfig (XDRIP_DISPLAY_VERSION);
+        // fall back to build number, then to marketing version.
+        if let display = info?["XDRIPDisplayVersion"] as? String, !display.isEmpty {
+            return display
+        }
+        if let build = info?["CFBundleVersion"] as? String, !build.isEmpty {
+            return build
+        }
+        return info?["CFBundleShortVersionString"] as? String ?? "unknown"
     }
 }
 
