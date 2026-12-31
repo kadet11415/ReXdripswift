@@ -16,6 +16,20 @@ import os
 extension CGMOttaiTransmitter {
     // MARK: - login (Auth V2 / V3)
     func startAuth() {
+        // The session key survives in memory across connections of the same run. Re-deriving
+        // it costs ~1.5s of the sensor's ~2s connection window — on a resumed connection skip
+        // the auth reads/writes and go straight to the provision/synthetic path.
+        if sessionKeyHex.isEmpty, !lastDerivedSessionHex.isEmpty {
+            sessionKeyHex = lastDerivedSessionHex
+            NSLog("OTTAI-DEBUG-RAW auth: restoring session from the previous connection")
+        }
+        if !sessionKeyHex.isEmpty {
+            NSLog("OTTAI-DEBUG-RAW auth: session already derived — skipping auth round trip")
+            phase = .auth
+            handleCgmAuthVerifyRefusal(OttaiCloudClient.CloudFailure(text: "cached secure_exchange refusal", code: "secure_exchange_Error"),
+                                       skipAuthWrites: true)
+            return
+        }
         NSLog("OTTAI-DEBUG-RAW auth: startAuth — reading device time")
         phase = .auth
         serverAuthHostBytes = nil
@@ -303,6 +317,7 @@ extension CGMOttaiTransmitter {
     func deriveSession() {
         guard let kp = appKeyPair else { return }
         sessionKeyHex = OttaiBleAuth.deriveSessionKey(devPubX: devicePubX, devPubY: devicePubY, ourPrivate: kp.privateKey) ?? ""
+        lastDerivedSessionHex = sessionKeyHex
         trace("session key derived len=%{public}@", log: log, category: ConstantsLog.categoryCGMOttai, type: .info, "\(sessionKeyHex.count)")
     }
 

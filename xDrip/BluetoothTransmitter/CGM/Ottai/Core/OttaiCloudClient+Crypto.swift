@@ -47,7 +47,21 @@ extension OttaiCloudClient {
 
     // MARK: - parse + decrypt
     static func parseDeviceResp(_ resp: [String: Any], requireKeyA: Bool = true) -> DeviceResp? {
-        guard let data = dataObject(resp) else { return nil }
+        guard let data = dataObject(resp) else {
+            // A refusal without a device record still carries a biz code (e.g.
+            // AppDevice_OutOfProduceTime). Remember it: the fetch path decides
+            // whether the code is a status it can work around.
+            let code = str(resp, "code")
+            NSLog("OTTAI-DEBUG-RAW parseDeviceResp: data nil, code=%@, setFailure=%@",
+                  code, (!code.isEmpty && !code.caseInsensitiveEquals("OK")) ? "yes" : "no")
+            if !code.isEmpty, !code.caseInsensitiveEquals("OK") {
+                // Some bind-variant answers carry the biz code without a msg; falling back to
+                // the code keeps displayText (and the refusal checks) meaningful.
+                let message = str(resp, "msg")
+                lastFailure = CloudFailure(text: message.isEmpty ? code : message, code: code)
+            }
+            return nil
+        }
         let vo = (data["cgmDeviceRespVO"] as? [String: Any]) ?? data
         let mvo = (data["cgmDeviceMethodVO"] as? [String: Any]) ?? vo
         let keyA = str(vo, "keyA")
@@ -210,6 +224,16 @@ extension OttaiCloudClient {
         // materials and nothing bound, arm the server-assisted activation instead of failing, so the
         // BLE cmd-byte gate gets to make the call. This also covers the case where the expired
         // validation response carried no device record at all.
+        if (lastFailure?.code ?? "").caseInsensitiveEquals(bizOutOfProduceTime) {
+            let boundNow = boundSensorMaterials(canonical)
+            let savedReady = materialsReadyForSetup(OttaiRegistry.loadMaterials(sensorId: canonical), apiBase: context.apiBase, profile: activeProfile(context.apiBase))
+            trace("fetch: OutOfProduceTime gate inputs: lastFailureAfter=%{public}@ pendingBind=%{public}@ boundMaterials=%{public}@ savedMaterialsReady=%{public}@",
+                  log: log, category: ConstantsLog.categoryCGMOttai, type: .info,
+                  lastFailure?.code ?? "nil",
+                  String(OttaiRegistry.loadPendingBind(canonical)),
+                  boundNow == nil ? "nil" : "present(authKeys=\(boundNow?.authKeys != nil))",
+                  String(savedReady))
+        }
         if (lastFailure?.code ?? "").caseInsensitiveEquals(bizOutOfProduceTime),
            OttaiRegistry.loadPendingBind(canonical) == 0,
            boundSensorMaterials(canonical) == nil,

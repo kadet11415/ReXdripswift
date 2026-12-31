@@ -63,6 +63,7 @@ enum OttaiConstants {
     static let epLogout = "\(prefix)/user/logout"
     static let epValidateByMac = "\(prefix)/device/validateDeviceByMacV2"
     static let epValidateByMacV3 = "\(prefix)/device/validateDeviceByMacV3"
+    static let epOtaJudge = "\(prefix)/ota/upgradeVersion/judge"
     static let epBind = "\(prefix)/deviceBind/composite/bind"
     static let epBindV3 = "\(prefix)/deviceBind/composite/bindV3"
     static let epCgmAuthVerify = "\(prefix)/cgmAuth/verify"

@@ -169,7 +169,12 @@ enum OttaiGlobalContract {
         let compositeMatch = entire(compositePattern, raw)
         let application: String
         if let match = compositeMatch, let range = Range(match.range(at: 1), in: raw) { application = String(raw[range]) }
-        else { application = raw }
+        else {
+            // A bare V-profile can read back with a variant suffix ("V1.5.SH2446.1,STDRD"):
+            // the comma is not part of the application spelling, so parse the head and keep
+            // the full revision in `raw` for the bind (JugglucoNG sends it intact).
+            application = raw.split(separator: ",", maxSplits: 1).first.map(String.init) ?? raw
+        }
         let pattern = #"[Vv]?([0-9]+(?:\.[0-9]+)*)([._+-][A-Za-z0-9][A-Za-z0-9._+-]*)?"#
         guard let match = entire(pattern, application), let range = Range(match.range(at: 1), in: application) else { return nil }
         var numbers = application[range].split(separator: ".").map { part -> String in

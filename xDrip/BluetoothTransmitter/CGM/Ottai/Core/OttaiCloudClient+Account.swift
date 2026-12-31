@@ -263,6 +263,7 @@ extension OttaiCloudClient {
         guard requireCurrentGlobalSession() else { return nil }
         // Syai checks every sensor with V3, as the Syai Tag app does.
         if isSyai {
+            trace("validateForSetup: Syai V3 validate mac=%{public}@ base=%{public}@", log: log, category: ConstantsLog.categoryCGMOttai, type: .info, canonical, apiBase)
             guard let resp = OttaiSyaiClient.validateDeviceByMacV3(mac: canonical),
                   let device = parseDeviceResp(resp, requireKeyA: false) else { return nil }
             OttaiRegistry.saveLastValidatedDeviceVersion(sensorId: canonical, version: device.deviceVersion)
@@ -401,6 +402,16 @@ extension OttaiCloudClient {
         let reply = preparationSend(request, send: send)
         // A secure gateway 500 is not evidence that the sensor is invalid or that
         // activation was attempted. Keep the exact failed stage in a safe diagnostic.
+        // AppDevice_OutOfProduceTime: the server's produce-time window for this sensor has
+        // passed. That is a status, not a verdict (JugglucoNG force-activates exactly this
+        // case): the firmware cmd byte still decides whether the sensor can activate. Arm the
+        // bootstrap and let the activation chain proceed; the bind version is recovered from
+        // the firmware read later, so a missing device record here must not stop preparation.
+        if let failure = reply.failure,
+           failure.code.caseInsensitiveEquals(bizOutOfProduceTime) {
+            OttaiRegistry.setV3CredentialBootstrapPending(canonical, true)
+            return true
+        }
         if let failure = reply.failure {
             let gateway500 = requestedContext.apiBase == OttaiConstants.apiBaseGlobal
                 && failure.httpStatus == 500
@@ -547,6 +558,36 @@ extension OttaiCloudClient {
             return false
         }
         return true
+    }
+
+    /// GET /ota/upgradeVersion/judge — JugglucoNG's prepareImage probe: does the server want
+    /// the sensor to OTA-upgrade before it will accept the bind/validate? Diagnostic call:
+    /// the offer is logged, not acted on yet.
+    static func judgeOta(mac: String, firmware: String, requestedContext: OttaiAccountContext,
+                         send: OttaiGlobalContract.Send? = nil) -> CloudFailure? {
+        let canonical = OttaiConstants.canonicalSensorId(mac)
+        guard OttaiConstants.looksLikeMac(canonical) else { return CloudFailure(text: "bad mac", code: "bad_mac") }
+        let ts = now(), profile = activeProfile(requestedContext.apiBase)
+        let deviceId = requestDeviceId(profile)
+        let capturedHeaders = headers(ts: ts, apiBase: requestedContext.apiBase,
+                                      authorizationOverride: OttaiRegistry.loadAccessToken(), profileOverride: profile)
+        let request = OttaiGlobalContract.Request(method: "GET",
+            url: requestedContext.apiBase + OttaiConstants.epOtaJudge,
+            query: ["mac": canonical, "deviceVersion": firmware, "deviceType": "cgm"],
+            body: nil, headers: capturedHeaders)
+        let reply = preparationSend(request, send: send)
+        if let failure = reply.failure {
+            NSLog("OTTAI-DEBUG-RAW ota judge %@ failed code=%@ text=%@", firmware, failure.code, failure.text)
+            return failure
+        }
+        guard let body = reply.body else { return CloudFailure(text: "empty judge body", code: "ota_response") }
+        let data = (body["data"] as? [String: Any]) ?? (body["result"] as? [String: Any]) ?? [:]
+        let required = (data["requiredUpgrade"] as? Bool) ?? false
+        let allowed = (data["allowUpgrade"] as? Bool) ?? false
+        let url = (data["downloadUrl"] as? String) ?? ""
+        NSLog("OTTAI-DEBUG-RAW ota judge %@ required=%d allowed=%d url=%@",
+              firmware, required ? 1 : 0, allowed ? 1 : 0, url.isEmpty ? "none" : url)
+        return nil
     }
 
     static func preparationSend(_ request: OttaiGlobalContract.Request, send: OttaiGlobalContract.Send?) -> RequestResult {

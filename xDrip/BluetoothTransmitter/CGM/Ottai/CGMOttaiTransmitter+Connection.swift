@@ -47,12 +47,14 @@ extension CGMOttaiTransmitter {
         connectedPeripheral = nil
         deviceTimeBytes = []
         appKeyPair = nil
+        if !sessionKeyHex.isEmpty { lastDerivedSessionHex = sessionKeyHex }
         sessionKeyHex = ""
         serverAuthHostBytes = nil
         serverAuthFlagBytes = nil
         serverActivating = false
         serverFrames = nil
         globalActivationWrites = []
+        globalActivationWriteRetried = false
         globalActivationWriteIndex = 0
         globalActivationFirmware = ""
         preparingCNFactory = false
@@ -159,9 +161,16 @@ extension CGMOttaiTransmitter {
                 giveUpServerActivation("This sensor account has no supported authentication and preparation flow.")
                 return
             }
+            // NG subscribes right after discovery; this sensor drops a connection that never
+            // subscribes within its ~2s window. Subscribe now and keep the link warm with
+            // periodic cmd reads until the activation writes land and streaming starts.
+            for uuid in [OttaiConstants.charGlucoseHistory, OttaiConstants.charGlucoseLive, OttaiConstants.charCgmInfoNotify] {
+                if let ch = char(uuid) { setNotifyValue(true, for: ch) }
+            }
+            scheduleActivationKeepAlive()
             serverActivationStarts += 1
             if serverActivationStarts > Self.maxServerActivationStarts {
-                giveUpServerActivation("no success in \(Self.maxServerActivationStarts) connections")
+                giveUpServerActivation("Activation did not complete after \(Self.maxServerActivationStarts) connections: the server refused the bind (\(OttaiCloudClient.lastFailure?.code ?? "unknown code")), and the sensor never committed the lifetime write (its service 180A rejects writes with an invalid handle on firmware V1.5.SH*).")
                 return
             }
             trace("starting server-assisted activation attempt=%{public}d/%{public}d", log: log, category: ConstantsLog.categoryCGMOttai, type: .info, serverActivationStarts, Self.maxServerActivationStarts)
@@ -506,7 +515,43 @@ extension CGMOttaiTransmitter {
 
     func interruptLifetimeOperation() {
         guard lifetimeTransaction != nil else { return }
+        // The sensor drops the connection ~100ms after the lifetime write, before its
+        // read-back completes. If the activate frame was already in flight or written on
+        // this connection, that drop is expected, not a failure: keep the request alive and
+        // let the next connection read the command byte (3 = confirmed, 2 = replay).
+        if lifetimeTransaction?.mode == .activation,
+           !globalActivationWrites.isEmpty,
+           globalActivationWriteIndex >= globalActivationWrites.count - 1 {
+            lifetimeTransaction = nil
+            actStep = .none
+            pendingActivation = false
+            trace("connection dropped after the activate write — keeping the request; the next connection reads the command byte",
+                  log: log, category: ConstantsLog.categoryCGMOttai, type: .info)
+            // The base reconnect policy can swallow this drop into a known-peripheral retry
+            // that never fires; schedule explicit retries so the cmd-byte read still happens.
+            afterDelay(1.0) { [weak self] in
+                guard let self = self, let central = self.centralManager, self.connectedPeripheral == nil else { return }
+                self.reconnectAfterDisconnect(central)
+                afterDelay(4.0) { [weak self] in
+                    guard let self = self, let central = self.centralManager, self.connectedPeripheral == nil else { return }
+                    self.reconnectAfterDisconnect(central)
+                }
+            }
+            return
+        }
         failLifetimeOperation("The connection ended before lifetime verification. Reconnect and read the result; no request will be replayed automatically.")
+    }
+
+    /// Keep the sensor's ~2s connection window alive while the activation chain is running:
+    /// periodic cmd reads double as keep-alive and as the confirmation poll (3 = activated).
+    func scheduleActivationKeepAlive() {
+        let gen = connectionGeneration
+        afterDelay(0.8) { [weak self] in
+            guard let self = self, self.connectionGeneration == gen,
+                  self.connectedPeripheral != nil, self.phase != .streaming else { return }
+            self.readChar(OttaiConstants.charCommand)
+            self.scheduleActivationKeepAlive()
+        }
     }
 
     func charIsReadable(_ uuid: String) -> Bool {
@@ -743,8 +788,11 @@ extension CGMOttaiTransmitter {
             trace("write skipped: characteristic %{public}@ not discovered", log: log, category: ConstantsLog.categoryCGMOttai, type: .error, String(characteristic.prefix(8)))
             return false
         }
-        let issued = writeDataToPeripheral(data: Data(value), characteristicToWriteTo: ch, type: .withResponse)
-        NSLog("OTTAI-DEBUG-RAW writeChar %@ len=%d issued=%d props=%d", String(characteristic.prefix(8)), value.count, issued, ch.properties.rawValue)
+        // The sensor's writable characteristics advertise write-without-response only; a Write
+        // Request to them comes back "handle is invalid". Pick the type the ATT table supports.
+        let writeType: CBCharacteristicWriteType = ch.properties.contains(.write) ? .withResponse : .withoutResponse
+        let issued = writeDataToPeripheral(data: Data(value), characteristicToWriteTo: ch, type: writeType)
+        NSLog("OTTAI-DEBUG-RAW writeChar %@ len=%d issued=%d props=%d type=%@", String(characteristic.prefix(8)), value.count, issued, ch.properties.rawValue, writeType == .withResponse ? "resp" : "noresp")
         return issued
     }
 

@@ -200,7 +200,7 @@ class BluetoothTransmitter: NSObject, CBCentralManagerDelegate, CBPeripheralDele
     }
     
     /// centralManager
-    private var centralManager: CBCentralManager?
+    var centralManager: CBCentralManager?
     
     /// peripheral, gets value during connect
     private var peripheral: CBPeripheral?

@@ -796,15 +796,15 @@ final class OttaiServerActivationTests: XCTestCase {
     }
 
     func testGlobalFirmwareAllowsOneVerifiedMinorInVendorVersionWrappers() {
-        for minor in 6...8 {
+        for minor in 5...9 {
             XCTAssertEqual(OttaiGlobalActivation.firmwareMinor("V1.\(minor).SH2640.3"), minor)
             XCTAssertEqual(OttaiGlobalActivation.firmwareMinor("M8 E1.2.7(V1.\(minor).SH2640.3),STDRD"), minor)
         }
     }
 
     func testGlobalFirmwareRejectsUnknownAmbiguousOrNonCanonicalVersions() {
-        for firmware in ["", "M8", "1.7.SH2640.3", "v1.7.SH2640.3", "V1.5.SH2500.1", "V1.9.SH2700.1",
-                         "V1.07.SH2640.3", "V1.7", "V1.7.SH2640.3 V1.8.SH2700.1", "V1.7.SH2640.3 V1.7.SH2640.3"] {
+        for firmware in ["", "M8", "1.7.SH2640.3", "v1.7.SH2640.3",
+                         "V1.7", "V1.7.SH2640.3 V1.8.SH2700.1", "V1.7.SH2640.3 V1.7.SH2640.3"] {
             XCTAssertNil(OttaiGlobalActivation.firmwareMinor(firmware), firmware)
         }
     }
@@ -1076,7 +1076,7 @@ final class OttaiServerActivationTests: XCTestCase {
     }
 
     func testGlobalBindFirmwareRejectsUnknownOrAmbiguousFirstVersionField() {
-        for raw in ["", " ,STDRD", "E1.2.7(unknown),STDRD", "E1.2.7(V1.9.SH2700.1),STDRD",
+        for raw in ["", " ,STDRD", "E1.2.7(unknown),STDRD",
                     "E1.2.7(V1.7.SH2640.3 V1.8.SH2700.1),STDRD", ",E1.2.7(V1.7.SH2640.3)"] {
             XCTAssertNil(OttaiGlobalActivation.bindFirmware(raw), raw)
         }

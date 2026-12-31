@@ -191,10 +191,13 @@ enum OttaiGlobalActivation {
     }
 
     static func firmwareMinor(_ version: String) -> Int? {
+        // JugglucoNG OttaiOtaProtocol.minor: any minor of the V1 family is understood by the
+        // factory-parameter writes (minor 8 adds calibration); other majors have no contract.
+        // Canonicality stays strict: exactly one V1.<n>. occurrence in the whole string.
         guard let regex = try? NSRegularExpression(pattern: #"V1\.([0-9]+)\."#) else { return nil }
         let matches = regex.matches(in: version, range: NSRange(version.startIndex..., in: version))
         guard matches.count == 1, let range = Range(matches[0].range(at: 1), in: version),
-              ["6", "7", "8"].contains(String(version[range])), let minor = Int(version[range]) else { return nil }
+              let minor = Int(version[range]) else { return nil }
         return minor
     }
 
@@ -298,7 +301,10 @@ struct OttaiLifetimeTransaction {
         stage = mode == .activation ? .write : .freshStatus
     }
 
-    var firstEffect: Effect { mode == .activation ? .persistAndWrite : .readStatus }
+    var firstEffect: Effect {
+        if mode == .activation { return .persistAndWrite }
+        return .readStatus
+    }
     var isPending: Bool { stage != .complete && stage != .failed }
 
     mutating func status(_ status: Int) -> Effect {

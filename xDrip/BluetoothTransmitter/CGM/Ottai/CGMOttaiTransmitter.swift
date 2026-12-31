@@ -138,6 +138,8 @@ final class CGMOttaiTransmitter: BluetoothTransmitter, CGMTransmitter {
     var appIndex = 0
     var appTime3: [UInt8] = []
     var sessionKeyHex = ""
+    var lastDerivedSessionHex = ""
+    var otaJudgeAsked = false
     var lastAuthDevHex = ""
     // Survives reconnects so two fresh challenges can identify a wrong sensor.
     var serverAuthSignatureFailures = 0
@@ -231,6 +233,7 @@ final class CGMOttaiTransmitter: BluetoothTransmitter, CGMTransmitter {
     var pendingBindInFlight = false
     var activationAccount: OttaiAccountContext?
     var globalActivationWrites: [OttaiGlobalActivation.Write] = []
+    var globalActivationWriteRetried = false
     var globalActivationWriteIndex = 0
     var globalActivationFirmware = ""
     var released = false
@@ -757,6 +760,23 @@ final class CGMOttaiTransmitter: BluetoothTransmitter, CGMTransmitter {
                 let idxHit = self.globalActivationWrites.indices.contains(self.globalActivationWriteIndex)
                 NSLog("OTTAI-DEBUG-RAW skip-cond skipHit=%d idxHit=%d writes=%d idx=%d", skipHit ? 1 : 0, idxHit ? 1 : 0, self.globalActivationWrites.count, self.globalActivationWriteIndex)
                 if skipHit, idxHit {
+                    // The sensor rebinds its service handles after connecting, so the handle
+                    // held for the first write of a connection is stale. Rediscover and retry
+                    // the duration frame once before treating it as a missing characteristic.
+                    let retryFrame = self.globalActivationWrites[self.globalActivationWriteIndex]
+                    if !self.globalActivationWriteRetried, retryFrame.kind == .duration {
+                        self.globalActivationWriteRetried = true
+                        NSLog("OTTAI-DEBUG-RAW handle invalid on duration — read probe + rediscovering, retrying once")
+                        self.readChar(retryFrame.characteristic)
+                        self.connectedPeripheral?.discoverServices(nil)
+                        let idx = self.globalActivationWriteIndex
+                        afterDelay(0.8) { [weak self] in
+                            guard let self = self, self.globalActivationWriteIndex == idx,
+                                  self.globalActivationWrites.indices.contains(idx) else { return }
+                            self.writeChar(self.globalActivationWrites[idx].characteristic, self.globalActivationWrites[idx].bytes)
+                        }
+                        return
+                    }
                     // The sensor's ATT database no longer owns this characteristic (stale GATT
                     // cache, or firmware that drops it before activation). NG skips an absent
                     // maxActive char the same way; skip the frame and continue the chain.

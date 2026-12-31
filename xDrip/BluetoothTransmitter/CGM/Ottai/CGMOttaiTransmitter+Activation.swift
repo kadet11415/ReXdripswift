@@ -20,6 +20,21 @@ extension CGMOttaiTransmitter {
             recoverAndReconnect("sensor sent an empty auth challenge")
             return
         }
+        // The server refuses cgmAuth/verify for this sensor on every connection (produce-time
+        // window expired, secure exchange refused). Cache the refusal: after the first round
+        // trip, skip the server call so the auth param write and the synthetic writes land
+        // inside the sensor's ~2.4s connection window instead of after it.
+        let cachedRefusalKey = "ottaiVerifyRefused-" + OttaiConstants.canonicalSensorId(sensorId)
+        if UserDefaults.standard.bool(forKey: cachedRefusalKey) {
+            NSLog("OTTAI-DEBUG-RAW verify cached refusal — skipping the server round trip")
+            let gen = connectionGeneration
+            workQueue.async { [weak self] in
+                guard let self = self, self.connectionGeneration == gen, self.phase == .auth,
+                      self.activationContextIsCurrent() else { return }
+                self.handleCgmAuthVerifyRefusal(OttaiCloudClient.CloudFailure(text: "cached secure_exchange refusal", code: "secure_exchange_Error"))
+            }
+            return
+        }
         let mac = OttaiCrypto.bytesToHex(macBytes)
         let gen = connectionGeneration
         guard let account = activationAccount, activationContextIsCurrent() else {
@@ -37,39 +52,44 @@ extension CGMOttaiTransmitter {
                 guard let self = self, self.connectionGeneration == gen, self.phase == .auth,
                       OttaiRegistry.isCurrent(account), self.activationContextIsCurrent() else { return }
                 guard let material else {
-                    // The server reports secure-exchange refusals with code="Error" and the
-                    // meaningful token in the text; normalize so the route matcher sees it.
-                    if let rawCode = failure?.code, !rawCode.isEmpty {
-                        let txt = failure?.text ?? ""
-                        let code = (rawCode == "Error" && txt.lowercased().contains("secure_exchange"))
-                            ? "secure_exchange_Error" : rawCode
-                        if code == "DEVICE_AUTH_SIGN_ERROR" { self.serverAuthSignatureFailures += 1 }
-                        // Fresh sensor with no server material: send our ECDH public key to the
-                        // sensor (the param write carries pubX/pubY) so it can reproduce the
-                        // session key and decrypt the synthetic writes; the param ack derives
-                        // the session on this connection.
-                        if self.deviceTimeBytes.count == 4 { self.writeAppParam() } else { self.deriveLocalSessionForFreshSensor() }
-                        if self.provisionUnboundSensorAfterProduceRefusal(code: code) { return }
-                        switch ottaiServerAuthRecovery(code: code,
-                                                       signatureFailures: self.serverAuthSignatureFailures,
-                                                       activateSent: self.activationCommandSentAtMs > 0) {
-                        case .retryConnection:
-                            self.recoverAndReconnect("cgmAuth/verify rejected the device signature; retrying with a fresh challenge")
-                        case .scanNextSensor:
-                            // Keep the user's activation request. The next discovered
-                            // device must pass server verification before any writes.
-                            self.rotateAwayFromWrongSensor()
-                        case .stop:
-                            self.giveUpServerActivation("cgmAuth/verify refused: \(failure?.text ?? code)")
-                        }
-                    } else {
-                        self.recoverAndReconnect("cgmAuth/verify gave no answer: \(failure?.text ?? "unknown")")
-                    }
+                    self.handleCgmAuthVerifyRefusal(failure)
                     return
                 }
                 self.applyServerAuthentication(material)
 
             }
+        }
+    }
+
+    /// Shared refusal path for a cgmAuth/verify that gave no material (live or cached).
+    func handleCgmAuthVerifyRefusal(_ failure: OttaiCloudClient.CloudFailure?, skipAuthWrites: Bool = false) {
+        if let rawCode = failure?.code, !rawCode.isEmpty {
+            let txt = failure?.text ?? ""
+            let code = (rawCode == "Error" && txt.lowercased().contains("secure_exchange"))
+                ? "secure_exchange_Error" : rawCode
+            if code == "DEVICE_AUTH_SIGN_ERROR" { serverAuthSignatureFailures += 1 }
+            // Fresh sensor with no server material: send our ECDH public key to the
+            // sensor (the param write carries pubX/pubY) so it can reproduce the
+            // session key and decrypt the synthetic writes; the param ack derives
+            // the session on this connection.
+            if skipAuthWrites {
+                // Session already derived on an earlier connection — nothing to prove again.
+            } else if deviceTimeBytes.count == 4 { writeAppParam() } else { deriveLocalSessionForFreshSensor() }
+            if provisionUnboundSensorAfterProduceRefusal(code: code) { return }
+            switch ottaiServerAuthRecovery(code: code,
+                                           signatureFailures: serverAuthSignatureFailures,
+                                           activateSent: activationCommandSentAtMs > 0) {
+            case .retryConnection:
+                recoverAndReconnect("cgmAuth/verify rejected the device signature; retrying with a fresh challenge")
+            case .scanNextSensor:
+                // Keep the user's activation request. The next discovered
+                // device must pass server verification before any writes.
+                rotateAwayFromWrongSensor()
+            case .stop:
+                giveUpServerActivation("cgmAuth/verify refused: \(failure?.text ?? code)")
+            }
+        } else {
+            recoverAndReconnect("cgmAuth/verify gave no answer: \(failure?.text ?? "unknown")")
         }
     }
 
@@ -83,13 +103,25 @@ extension CGMOttaiTransmitter {
     /// `prepareFreshSensorMaterials` (binds with the LIVE version) → keyA → reconnect →
     /// local ECDH auth → cmd byte → activation.
     func provisionUnboundSensorAfterProduceRefusal(code: String) -> Bool {
-        guard activationCommandSentAtMs == 0 else { return false }
+        guard activationCommandSentAtMs == 0 else {
+            // The activate frame was already sent — possibly on a connection that dropped
+            // before the +1s/+4s confirmation reads landed. Re-read the cmd byte instead of
+            // giving up: handleCommandStatus(3) finishes the job; a stale inactive read
+            // clears the sent flag and lets the write sequence replay on the new connection.
+            if activationContextIsCurrent() {
+                afterDelay(0.3) { [weak self] in self?.readChar(OttaiConstants.charCommand) }
+            }
+            return true
+        }
         // The router evaluates the connected sensor: an expired produce-time window on a
         // keyA-less, unbound sensor selects the unsigned legacy bind with live firmware.
         let route = OttaiActivationRoute.resolve(verifyFailureCode: code, hasAuthKeys: authKeys != nil)
         NSLog("OTTAI-DEBUG-RAW provision code=%@ route=%@ mac=%@", code, String(describing: route), OttaiConstants.looksLikeMac(OttaiConstants.canonicalSensorId(sensorId)) ? "yes" : "no")
         guard route == .legacyBindProvisioning,
               OttaiConstants.looksLikeMac(OttaiConstants.canonicalSensorId(sensorId)) else { return false }
+        // Cache the refusal so subsequent connections skip the server round trip and reach
+        // the sensor writes inside the ~2.4s connection window.
+        UserDefaults.standard.set(true, forKey: "ottaiVerifyRefused-" + OttaiConstants.canonicalSensorId(sensorId))
         // Never steal a sensor that is already linked to another account.
         if let binding = OttaiCloudClient.bindState(mac: OttaiConstants.canonicalSensorId(sensorId)),
            case .other = binding { return false }
@@ -123,6 +155,8 @@ extension CGMOttaiTransmitter {
               usesLegacySyaiServerActivation ? (!host.isEmpty && !flag.isEmpty) : (host.count == 68 && flag.count == 32) else {
             giveUpServerActivation("The server authentication fields are malformed. No activation frames were sent."); return
         }
+        // The server answered verify for this sensor — the cached refusal no longer applies.
+        UserDefaults.standard.removeObject(forKey: "ottaiVerifyRefused-" + OttaiConstants.canonicalSensorId(sensorId))
         if usesLegacySyaiServerActivation {
             // V3 Syai first returns authentication only; its live firmware selects
             // local factory preparation. Retain opaque frames for older revisions.
@@ -333,18 +367,21 @@ extension CGMOttaiTransmitter {
                 if self?.activationRoute == .legacyBindProvisioning, !wasAttempted {
                     // The cloud produce-time window has passed: verify and bindV3 refuse the
                     // Active Auth handshake (DEVICE_AUTH_ILLEGAL_ERROR), but the unsigned legacy
-                    // composite/bind recovers it. NG sends the pinned GLOBAL bind metadata
-                    // ("vE1.2.3(V1.7.SH2542.1)") here, not the live firmware: a live revision
-                    // newer than the server's stored record is refused with AppDevice_Upgrade_Version.
-                    let bindVersion = OttaiCloudClient.materialBindDeviceVersion(
+                    // composite/bind recovers it. The server stores the firmware revision from
+                    // production time and refuses a bind version NEWER than that record with
+                    // AppDevice_Upgrade_Version — the pinned V1.7 material metadata is newer
+                    // than this sensor's V1.5. Bind with the live BLE revision instead: NG's
+                    // 2026-11-02 Global test bound and activated on that exact firmware.
+                    let bindVersion = firmware.isEmpty ? (OttaiCloudClient.materialBindDeviceVersion(
                         apiBase: account.apiBase, selectedDeviceVersion: nil,
-                        failureCode: OttaiCloudClient.bizOutOfProduceTime) ?? firmware
+                        failureCode: OttaiCloudClient.bizOutOfProduceTime) ?? firmware) : firmware
                     NSLog("OTTAI-DEBUG-RAW legacy bind: version=%@ bindVersion=%@ profile=%@ active=%@",
                           firmware, bindVersion, OttaiRegistry.loadSessionProfile().rawValue,
                           OttaiCloudClient.activeProfile(account.apiBase).rawValue)
                     return .init(operation: OttaiCloudClient.perform {
                         guard stillAuthorized(), willBind() else { return nil }
-                        guard let resp = OttaiCloudClient.bindForMaterials(mac: id, deviceVersion: bindVersion),
+                        let bound = OttaiCloudClient.bindForMaterials(mac: id, deviceVersion: bindVersion)
+                        guard let resp = bound,
                               OttaiConstants.canonicalSensorId(resp.mac) == id else { return nil }
                         return OttaiCloudClient.toMaterials(mac: id, resp: resp)
                     }, bindRejected: false)
@@ -371,6 +408,8 @@ extension CGMOttaiTransmitter {
             result = fetch()
             #endif
             let failure = result.operation.errorText
+            NSLog("OTTAI-DEBUG-RAW prep result: failure=%@ valueNil=%@ bindRejected=%@",
+                  failure, result.operation.value == nil ? "1" : "0", result.bindRejected ? "1" : "0")
             self?.workQueue.async { [weak self] in
                 guard let self, self.connectionGeneration == generation, self.activationContextIsCurrent(),
                       self.preparationAccountIsCurrent(account) else {
@@ -625,6 +664,11 @@ extension CGMOttaiTransmitter {
     func beginLocalSyntheticActivation(_ account: OttaiAccountContext) {
         localSyntheticActivation = true
         let id = sensorId
+        // A fresh synthetic activation restarts the write sequence: the first connection must
+        // carry duration+rtc+destruction+activate together (activate alone is refused with an
+        // ATT error, and intermediate frames must not be skipped on the first pass).
+        UserDefaults.standard.removeObject(forKey: "ottaiSyntheticRtcWritten-" + id)
+        UserDefaults.standard.removeObject(forKey: "ottaiSyntheticDestructionWritten-" + id)
         var checkpoint = OttaiRegistry.loadPreparationCheckpoint(id)
             ?? OttaiPreparationCheckpoint(sensorID: OttaiConstants.canonicalSensorId(id),
                                           bluetoothID: deviceAddress ?? "",
@@ -896,6 +940,10 @@ extension CGMOttaiTransmitter {
                 // as done on resumed chains so the chain can reach activate.
                 let destructionKey = "ottaiSyntheticDestructionWritten-" + sensorId
                 let destructionAlreadyWritten = UserDefaults.standard.bool(forKey: destructionKey)
+                // The sensor refuses the activate frame with an ATT error unless the lifetime
+                // write preceded it on the SAME connection, so every connection carries
+                // duration+activate together; the cmd byte is re-read immediately afterwards
+                // because the sensor drops the link ~40ms after the lifetime write.
                 var frames: [OttaiGlobalActivation.Write] = [.init(kind: .duration, characteristic: OttaiConstants.charMaxActiveTime, bytes: encryptedDuration)]
                 if !rtcAlreadyWritten {
                     frames.append(.init(kind: .rtc, characteristic: OttaiConstants.charCurrentTime, bytes: OttaiBleAuth.intToBytesLE(Int32(Date().timeIntervalSince1970))))
@@ -907,6 +955,21 @@ extension CGMOttaiTransmitter {
                 writes = frames
                 NSLog("OTTAI-DEBUG-RAW synthetic activation writes: dur=%d bytes activate=%d bytes sessionKeyLen=%d firmware=%@",
                       encryptedDuration.count, activate.count, sessionKeyHex.count, globalActivationFirmware)
+                // Experiment: ask the server's OTA judge whether it wants an upgrade of this
+                // revision before it will accept the bind/validate. One probe per run, both
+                // spellings (full BLE revision and variant-less), logged only.
+                if !otaJudgeAsked, let account = activationAccount {
+                    otaJudgeAsked = true
+                    let fw = globalActivationFirmware
+                    let id = sensorId
+                    let variantless = fw.split(separator: ",").first.map(String.init) ?? fw
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        _ = OttaiCloudClient.judgeOta(mac: id, firmware: fw, requestedContext: account)
+                        if variantless != fw {
+                            _ = OttaiCloudClient.judgeOta(mac: id, firmware: variantless, requestedContext: account)
+                        }
+                    }
+                }
             } else if preparingSyaiFactory {
                 guard syaiFactoryMaterialsReady(liveMaterials) else { throw OttaiPreparation.Failure.coefficients }
                 let packets = try OttaiPreparation.packets(version: globalActivationFirmware, coefficients: liveMaterials.coefficient,
@@ -1002,7 +1065,9 @@ extension CGMOttaiTransmitter {
             UserDefaults.standard.set(true, forKey: "ottaiSyntheticDestructionWritten-" + sensorId)
         }
         if frame.kind == .activate {
-            NSLog("OTTAI-DEBUG-RAW activate write issued — re-reading cmd byte at +1s/+4s")
+            NSLog("OTTAI-DEBUG-RAW activate write issued — re-reading cmd byte at +0.15s/+0.4s/+1s/+4s")
+            afterDelay(150) { [weak self] in self?.readChar(OttaiConstants.charCommand) }
+            afterDelay(400) { [weak self] in self?.readChar(OttaiConstants.charCommand) }
             afterDelay(1000) { [weak self] in self?.readChar(OttaiConstants.charCommand) }
             afterDelay(4000) { [weak self] in self?.readChar(OttaiConstants.charCommand) }
         }
@@ -1019,6 +1084,9 @@ extension CGMOttaiTransmitter {
             markActivationCommandSent()
             return
         }
+        // The sensor drops the connection ~40ms after the lifetime write no matter what, so
+        // activate must go out immediately after the duration ack — there is no stable window
+        // for a lifetime read-back on this firmware.
         globalActivationWriteIndex += 1
         if preparingCNFactory || preparingSyaiFactory, globalActivationWriteIndex == globalActivationWrites.count { finishCNFactoryPreparation() }
         else { writeGlobalActivationStep() }
