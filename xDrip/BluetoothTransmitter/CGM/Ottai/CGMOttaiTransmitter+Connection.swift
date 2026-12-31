@@ -168,9 +168,22 @@ extension CGMOttaiTransmitter {
                 if let ch = char(uuid) { setNotifyValue(true, for: ch) }
             }
             scheduleActivationKeepAlive()
+            // One-shot per session: ask the server about the produce-time (warranty) window
+            // so the sensor card can explain an activation that the firmware cannot complete.
+            if !warrantyProbeDone, !OttaiRegistry.isWarrantyExpired(sensorId) {
+                warrantyProbeDone = true
+                let mac = sensorId
+                let context = OttaiRegistry.accountContext()
+                DispatchQueue.global().async {
+                    _ = OttaiCloudClient.perform { OttaiCloudClient.checkActivationBootstrap(mac: mac, requestedContext: context) }
+                }
+            }
             serverActivationStarts += 1
             if serverActivationStarts > Self.maxServerActivationStarts {
-                giveUpServerActivation("Activation did not complete after \(Self.maxServerActivationStarts) connections: the server refused the bind (\(OttaiCloudClient.lastFailure?.code ?? "unknown code")), and the sensor never committed the lifetime write (its service 180A rejects writes with an invalid handle on firmware V1.5.SH*).")
+                let warrantyClause = OttaiRegistry.isWarrantyExpired(sensorId)
+                    ? ", the server also reports the sensor's produce-time (warranty) window has expired"
+                    : ""
+                giveUpServerActivation("Activation did not complete after \(Self.maxServerActivationStarts) connections: the server refused the bind (\(OttaiCloudClient.lastFailure?.code ?? "unknown code")), and the sensor never committed the lifetime write (its service 180A rejects writes with an invalid handle on firmware V1.5.SH*).\(warrantyClause)")
                 return
             }
             trace("starting server-assisted activation attempt=%{public}d/%{public}d", log: log, category: ConstantsLog.categoryCGMOttai, type: .info, serverActivationStarts, Self.maxServerActivationStarts)

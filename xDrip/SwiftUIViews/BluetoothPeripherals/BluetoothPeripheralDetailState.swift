@@ -23,6 +23,9 @@ final class BluetoothPeripheralDetailState: NSObject, ObservableObject {
     // MARK: - Published State
 
     @Published private(set) var sections: [BluetoothPeripheralDetailSection] = []
+    /// Red banner under the connection status; set when the server reports the
+    /// Ottai sensor's produce-time (warranty) window has passed.
+    @Published private(set) var warrantyBanner: String? = nil
     @Published private(set) var connectButtonTitle = Texts_BluetoothPeripheralView.connect
     @Published private(set) var connectButtonIsEnabled = true
     @Published private(set) var connectButtonIsStopAction = false
@@ -3512,6 +3515,9 @@ private extension BluetoothPeripheralDetailState {
         if !uploadEnabled {
             uploadRows = [uploadRows[0]]
         }
+
+        warrantyBanner = OttaiRegistry.isWarrantyExpired(sensorId)
+            ? Texts_HomeView.sensorManagementStatusWarrantyExpired : nil
 
         return [
             sensorSection,

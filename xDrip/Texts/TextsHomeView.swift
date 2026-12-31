@@ -398,6 +398,10 @@ enum Texts_HomeView {
         return NSLocalizedString("sensorManagementStatusUnactivated", tableName: filename, bundle: Bundle.main, value: "Sensor Not Activated", comment: "sensor management status label")
     }()
 
+    static let sensorManagementStatusWarrantyExpired:String = {
+        return NSLocalizedString("sensorManagementStatusWarrantyExpired", tableName: filename, bundle: Bundle.main, value: "Warranty Period Expired", comment: "sensor management status label shown when the server reports the sensor's produce-time window has passed")
+    }()
+
     static let sensorManagementNoSensor:String = {
         return NSLocalizedString("sensorManagementNoSensor", tableName: filename, bundle: Bundle.main, value: "No Sensor", comment: "banner title when no sensor session is active")
     }()

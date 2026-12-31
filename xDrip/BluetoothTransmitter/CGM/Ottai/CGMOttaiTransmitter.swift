@@ -139,6 +139,7 @@ final class CGMOttaiTransmitter: BluetoothTransmitter, CGMTransmitter {
     var appTime3: [UInt8] = []
     var sessionKeyHex = ""
     var lastDerivedSessionHex = ""
+    var warrantyProbeDone = false
     var otaJudgeAsked = false
     var lastAuthDevHex = ""
     // Survives reconnects so two fresh challenges can identify a wrong sensor.

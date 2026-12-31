@@ -289,6 +289,7 @@ extension OttaiCloudClient {
             // still activate (JugglucoNG force-activates exactly this case), so a parsed device record
             // must survive this code instead of failing the whole validation.
             let outOfProduce = (reply.failure?.code ?? "").caseInsensitiveEquals(bizOutOfProduceTime)
+            if outOfProduce { OttaiRegistry.setWarrantyExpired(canonical, true) }
             trace("validateForSetup V3: %{public}@", log: log, category: ConstantsLog.categoryCGMOttai, type: .info,
                   "sensor=\(canonical) outOfProduce=\(outOfProduce) parsedDevice=\(device != nil) macMatches=\(macMatches) keyAEmpty=\(device.map { $0.keyA.isEmpty } ?? true) firmware=\(device?.deviceVersion ?? "?")")
             guard (reply.failure == nil || outOfProduce), let device = device, macMatches else {
@@ -409,6 +410,7 @@ extension OttaiCloudClient {
         // the firmware read later, so a missing device record here must not stop preparation.
         if let failure = reply.failure,
            failure.code.caseInsensitiveEquals(bizOutOfProduceTime) {
+            OttaiRegistry.setWarrantyExpired(canonical, true)
             OttaiRegistry.setV3CredentialBootstrapPending(canonical, true)
             return true
         }

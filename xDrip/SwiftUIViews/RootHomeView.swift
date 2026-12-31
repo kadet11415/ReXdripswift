@@ -820,6 +820,10 @@ struct RootHomeView: View {
     @ViewBuilder private var ipadDataSourceContent: some View {
         if state.visibility.showsSensor || state.visibility.showsDataSource {
             VStack(spacing: 0) {
+                if let warrantyBanner = state.dataSource.warrantyBanner {
+                    RootHomeWarrantyBannerView(text: warrantyBanner)
+                }
+
                 if state.visibility.showsSensor {
                     RootHomeSensorLifetimeView(state: state.sensor)
                 }
@@ -874,6 +878,10 @@ struct RootHomeView: View {
 
             if state.visibility.showsSensor || state.visibility.showsDataSource {
                 VStack(spacing: 0) {
+                    if let warrantyBanner = state.dataSource.warrantyBanner {
+                        RootHomeWarrantyBannerView(text: warrantyBanner)
+                    }
+
                     if state.visibility.showsSensor {
                         RootHomeSensorLifetimeView(state: state.sensor)
                     }

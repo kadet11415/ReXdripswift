@@ -116,6 +116,9 @@ extension CGMOttaiTransmitter {
         // The router evaluates the connected sensor: an expired produce-time window on a
         // keyA-less, unbound sensor selects the unsigned legacy bind with live firmware.
         let route = OttaiActivationRoute.resolve(verifyFailureCode: code, hasAuthKeys: authKeys != nil)
+        if code.caseInsensitiveEquals(OttaiCloudClient.bizOutOfProduceTime) {
+            OttaiRegistry.setWarrantyExpired(sensorId, true)
+        }
         NSLog("OTTAI-DEBUG-RAW provision code=%@ route=%@ mac=%@", code, String(describing: route), OttaiConstants.looksLikeMac(OttaiConstants.canonicalSensorId(sensorId)) ? "yes" : "no")
         guard route == .legacyBindProvisioning,
               OttaiConstants.looksLikeMac(OttaiConstants.canonicalSensorId(sensorId)) else { return false }

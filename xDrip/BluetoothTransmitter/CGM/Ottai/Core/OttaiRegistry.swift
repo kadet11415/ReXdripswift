@@ -94,6 +94,7 @@ enum OttaiRegistry {
         static let activationStartedPrefix = "ottai_activation_started_"
         static let sensorStatusPrefix = "ottai_sensor_status_"
         static let v3BootstrapPendingPrefix = "ottai_v3_bootstrap_pending_"
+        static let warrantyExpiredPrefix = "ottai_warranty_expired_"
         // xDrip only: start time of a server-activated sensor that is not bound yet
         static let pendingBindPrefix = "ottai_pending_bind_"
         static let preparationPrefix = "ottai_legacy_preparation_"
@@ -354,6 +355,16 @@ enum OttaiRegistry {
 
     static func setV3CredentialBootstrapPending(_ id: String, _ pending: Bool) {
         d.set(pending, forKey: K.v3BootstrapPendingPrefix + OttaiConstants.canonicalSensorId(id))
+    }
+
+    /// The server reported AppDevice_OutOfProduceTime for this sensor: its produce-time
+    /// (warranty) window has passed. A hardware fact, so it stays sticky per sensor.
+    static func isWarrantyExpired(_ id: String) -> Bool {
+        d.bool(forKey: K.warrantyExpiredPrefix + OttaiConstants.canonicalSensorId(id))
+    }
+
+    static func setWarrantyExpired(_ id: String, _ expired: Bool) {
+        d.set(expired, forKey: K.warrantyExpiredPrefix + OttaiConstants.canonicalSensorId(id))
     }
 
     /// Start time (ms) of a server-activated sensor that is not bound yet, 0 = none.

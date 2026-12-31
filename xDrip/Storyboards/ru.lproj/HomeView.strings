@@ -113,6 +113,7 @@
 "sensorManagementStatusSignalLost" = "Потеря сигнала";
 "sensorManagementStatusSensorFailed" = "Сбой сенсора";
 "sensorManagementStatusUnactivated" = "Сенсор не активирован";
+"sensorManagementStatusWarrantyExpired" = "Гарантийный срок сенсора истёк";
 "sensorManagementStarted" = "Начало";
 "sensorManagementEnds" = "Конец";
 "sensorHealthPersistentNoiseTitle" = "Очень высокий шум сенсора";

@@ -474,6 +474,18 @@ struct SensorManagementView: View {
             if let expiryFooter = state.expiryFooter {
                 Text(expiryFooter)
             }
+            if let warrantyFooter = state.warrantyFooter {
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                    Text(warrantyFooter)
+                    Spacer(minLength: 0)
+                }
+                .font(.footnote)
+                .foregroundStyle(.white)
+                .padding(.vertical, 6)
+                .padding(.horizontal, 10)
+                .background(Color.red, in: RoundedRectangle(cornerRadius: 10))
+            }
         }
     }
 
@@ -745,6 +757,17 @@ struct SensorManagementView: View {
             expiryFooter = nil
         }
 
+        // The server's produce-time (warranty) window for this Ottai sensor has passed;
+        // keep it visible in the sensor card so the failed activation has an explained cause.
+        let warrantyFooter: String?
+        if transmitterType == .ottai,
+           let sensorId = (transmitter as? CGMOttaiTransmitter)?.sensorId ?? activeSensor?.id,
+           OttaiRegistry.isWarrantyExpired(sensorId) {
+            warrantyFooter = Texts_HomeView.sensorManagementStatusWarrantyExpired
+        } else {
+            warrantyFooter = nil
+        }
+
         let secondarySessionTitle: String
         let secondarySessionValue: String
         let secondarySessionColor: Color
@@ -929,6 +952,7 @@ struct SensorManagementView: View {
             remainingColor: remainingColor,
             noiseMeasurementsDetail: noiseMeasurementsDetail,
             expiryFooter: expiryFooter,
+            warrantyFooter: warrantyFooter,
             showsRemainingRow: showsRemainingRow,
             canStartSensor: canManageSensor && activeSensor == nil,
             canStopSensor: canManageSensor && activeSensor != nil,
@@ -1185,6 +1209,7 @@ private struct SensorManagementState {
     let remainingColor: Color
     let noiseMeasurementsDetail: String?
     let expiryFooter: String?
+    let warrantyFooter: String?
     let showsRemainingRow: Bool
     let canStartSensor: Bool
     let canStopSensor: Bool

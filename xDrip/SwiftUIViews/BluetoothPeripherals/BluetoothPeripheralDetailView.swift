@@ -83,6 +83,23 @@ struct BluetoothPeripheralDetailView: View {
                 }
             }
 
+            if let warrantyBanner = state.warrantyBanner {
+                Section {
+                    HStack(spacing: 10) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(warrantyBanner)
+                                .font(.headline)
+                            Text("Server: AppDevice_OutOfProduceTime")
+                                .font(.subheadline)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(.white)
+                    .listRowBackground(Color.red)
+                }
+            }
+
             ForEach(state.sections) { section in
                 Section {
                     ForEach(section.rows) { row in

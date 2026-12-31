@@ -213,6 +213,25 @@ struct RootHomeSensorLifetimeView: View {
     }
 }
 
+/// Red home-screen bar: the Ottai sensor's produce-time (warranty) window has passed.
+struct RootHomeWarrantyBannerView: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "exclamationmark.triangle.fill")
+            Text(text)
+                .font(.footnote)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(.white)
+        .padding(.vertical, 6)
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity)
+        .background(Color.red)
+    }
+}
+
 /// Active data source, connection state and follower keep-alive status.
 struct RootHomeDataSourceView: View {
     let state: RootHomeDataSourceState

@@ -198,6 +198,8 @@ struct RootHomeDataSourceState {
     var adjustmentSystemImage = "dial.medium"
     var adjustmentOffsetAccessibilityLabel = ""
     var title = ""
+    /// Red home-screen banner: the Ottai sensor's produce-time (warranty) window has passed.
+    var warrantyBanner: String? = nil
     var showsWatchCollectorIcon = false
     var watchCollectorHealth: DirectWatchReadingStatus = .off
     var dexcomConnectionMode: DexcomConnectionMode?
@@ -958,6 +960,15 @@ final class RootHomeStateModel: ObservableObject {
             keepAliveSystemImage: UserDefaults.standard.followerBackgroundKeepAliveType.keepAliveImageString,
             keepAliveColor: followerKeepAliveColor
         )
+
+        // The server's produce-time (warranty) window for this Ottai sensor has passed;
+        // keep the home screen explaining a sensor that will not activate. The sensor may
+        // never become "active" (failed activation), so take the ID from the transmitter.
+        let ottaiWarrantySensorId = (cgmTransmitter as? CGMOttaiTransmitter)?.sensorId ?? activeSensor?.id
+        if cgmTransmitter?.cgmTransmitterType() == .ottai, let sensorId = ottaiWarrantySensorId,
+           OttaiRegistry.isWarrantyExpired(sensorId) {
+            dataSource.warrantyBanner = Texts_HomeView.sensorManagementStatusWarrantyExpired
+        }
 
         if UserDefaults.standard.enableAdjustment,
            let manager = bgPostProcessingManager,
