@@ -285,14 +285,6 @@ enum OttaiGlobalContract {
         if let failure = history.failure { return .failure(failed(failure, stage: "Global account validation")) }
         do {
             _ = try OttaiAccountSensors.snapshot(current: .init(body: current.body, failure: nil), history: .init(body: history.body, failure: nil))
-            let historyData = history.body?["data"] as? [String: Any] ?? history.body?["result"] as? [String: Any] ?? [:]
-            let rows = (historyData["items"] ?? historyData["list"] ?? historyData["records"]) as? [[String: Any]] ?? []
-            if !rows.isEmpty && !rows.contains(where: { row in
-                let device = row["cgmDeviceRespVO"] as? [String: Any] ?? row
-                return OttaiAccountSensors.canonicalMAC(device["mac"] as? String ?? row["mac"] as? String ?? "") != nil
-            }) {
-                return .failure(Failure(text: "The sensor history contains no supported records.", stage: "Global account validation"))
-            }
         } catch let error as OttaiAccountSensorsError {
             return .failure(Failure(text: error.message, stage: "Global account validation"))
         } catch {

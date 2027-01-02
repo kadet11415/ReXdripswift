@@ -703,6 +703,22 @@ class BluetoothPeripheralManager: NSObject {
         return device
     }
 
+    /// Creates the Ottai sensor card from a scanned sensor code (the Cloud ID) before
+    /// Bluetooth discovery. The empty Bluetooth address makes the transmitter scan and
+    /// adopt the connected device's address — the same path a Cloud ID change uses —
+    /// so the full Ottai command screen is available immediately.
+    func registerOttai(sensorId: String) -> Ottai? {
+        let canonical = OttaiConstants.canonicalSensorId(sensorId)
+        guard OttaiConstants.looksLikeMac(canonical),
+              !bluetoothPeripherals.contains(where: { ($0 as? Ottai)?.ottaiSensorId == canonical }) else { return nil }
+        let device = Ottai(address: "", name: "Ottai", alias: nil, nsManagedObjectContext: coreDataManager.mainManagedObjectContext)
+        device.ottaiSensorId = canonical
+        let index = insertInBluetoothPeripherals(bluetoothPeripheral: device)
+        bluetoothTransmitters.insert(nil, at: index)
+        coreDataManager.saveChanges()
+        return device
+    }
+
     /// - will insert bluetoothPeripheral in the array bluetoothPeripherals, and returns the index where it's been inserted.
     /// - it will be inserted in the correct location, ie depending on the BluetoothPeripheralType
     public func insertInBluetoothPeripherals(bluetoothPeripheral: BluetoothPeripheral) -> Int {

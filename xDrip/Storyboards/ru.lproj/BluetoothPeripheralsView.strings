@@ -127,6 +127,13 @@
 "applicatorScannerTitle" = "Наведите камеру на QR-код аппликатора";
 "applicatorNotFound" = "Аппликатор не найден";
 "applicatorCameraUnavailable" = "Камера недоступна";
+"scanSensorBox" = "Сканировать код коробки";
+"boxScannerTitle" = "Наведите камеру на код на коробке сенсора";
+"boxScannerUnrecognized" = "В этом коде нет ID сенсора. Попробуйте другой код на коробке.";
+"boxScannerMultiple" = "Найдено несколько ID сенсоров. Покажите одну коробку.";
+"boxScannerUse" = "Использовать ID сенсора";
+"ottaiSensorAlreadyAdded" = "Сенсор уже добавлен";
+"ottaiSensorAlreadyAddedMsg" = "Этот ID сенсора уже есть в Устройствах. Удалите его карточку, чтобы добавить заново.";
 "cnSignIn" = "Войти в CN-облак";
 "cnSignInDetail" = "Получить ключи паринга из CN-облака AiDEX (china.pancares.com); они могут понадобиться сенсорам F-серии";
 "cnSignOutDetail" = "Выйти из CN-облака. Сохранённые материалы паринга и ключи паринга останутся на этом телефоне.";

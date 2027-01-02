@@ -196,6 +196,13 @@ class Texts_BluetoothPeripheralsView {
     static let applicatorScannerTitle = NSLocalizedString("applicatorScannerTitle", tableName: filename, bundle: Bundle.main, value: "Point the camera at the applicator QR code", comment: "instruction on the applicator QR scanner screen")
     static let applicatorNotFound = NSLocalizedString("applicatorNotFound", tableName: filename, bundle: Bundle.main, value: "Applicator not found", comment: "message when the scanned applicator MAC does not match any discovered sensor")
     static let applicatorCameraUnavailable = NSLocalizedString("applicatorCameraUnavailable", tableName: filename, bundle: Bundle.main, value: "Camera unavailable", comment: "message on the applicator QR scanner when no camera access is possible")
+    static let scanSensorBox = NSLocalizedString("scanSensorBox", tableName: filename, bundle: Bundle.main, value: "Scan Sensor Box", comment: "button/row that opens the sensor box barcode scanner while entering the Ottai Cloud ID")
+    static let boxScannerTitle = NSLocalizedString("boxScannerTitle", tableName: filename, bundle: Bundle.main, value: "Point the camera at the code on the sensor box", comment: "instruction on the sensor box barcode scanner screen")
+    static let boxScannerUnrecognized = NSLocalizedString("boxScannerUnrecognized", tableName: filename, bundle: Bundle.main, value: "No sensor ID in this code. Try another code on the box.", comment: "message on the sensor box scanner when the code carries no sensor ID")
+    static let boxScannerMultiple = NSLocalizedString("boxScannerMultiple", tableName: filename, bundle: Bundle.main, value: "Several sensor IDs found. Show just one sensor box.", comment: "message on the sensor box scanner when several different sensor IDs are visible")
+    static let boxScannerUse = NSLocalizedString("boxScannerUse", tableName: filename, bundle: Bundle.main, value: "Use Sensor ID", comment: "confirm button on the sensor box scanner that fills the detected sensor ID")
+    static let ottaiSensorAlreadyAdded = NSLocalizedString("ottaiSensorAlreadyAdded", tableName: filename, bundle: Bundle.main, value: "Sensor already added", comment: "title when the scanned Ottai sensor code belongs to a card already in Devices")
+    static let ottaiSensorAlreadyAddedMsg = NSLocalizedString("ottaiSensorAlreadyAddedMsg", tableName: filename, bundle: Bundle.main, value: "This sensor ID is already in Devices. Delete that card first to add it again.", comment: "message when the scanned Ottai sensor code belongs to a card already in Devices")
 }
 
 

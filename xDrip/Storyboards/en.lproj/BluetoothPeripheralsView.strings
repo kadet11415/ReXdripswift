@@ -127,6 +127,13 @@
 "applicatorScannerTitle" = "Point the camera at the applicator QR code";
 "applicatorNotFound" = "Applicator not found";
 "applicatorCameraUnavailable" = "Camera unavailable";
+"scanSensorBox" = "Scan Sensor Box";
+"boxScannerTitle" = "Point the camera at the code on the sensor box";
+"boxScannerUnrecognized" = "No sensor ID in this code. Try another code on the box.";
+"boxScannerMultiple" = "Several sensor IDs found. Show just one sensor box.";
+"boxScannerUse" = "Use Sensor ID";
+"ottaiSensorAlreadyAdded" = "Sensor already added";
+"ottaiSensorAlreadyAddedMsg" = "This sensor ID is already in Devices. Delete that card first to add it again.";
 
 /* CareSens Dual */
 "careSens_glucoseMeters" = "Glucose Meters";

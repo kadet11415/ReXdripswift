@@ -423,6 +423,7 @@ struct BluetoothPeripheralTextEntryView: View {
     @State private var hasSubmitted = false
     @State private var showsNearbyDevices = true
     @State private var pendingNearbyDevice: NearbyBluetoothDevices.Device?
+    @State private var showingBoxScanner = false
 
     init(textEntry: BluetoothPeripheralTextEntry, close: @escaping () -> Void) {
         self.textEntry = textEntry
@@ -479,6 +480,16 @@ struct BluetoothPeripheralTextEntryView: View {
                     }
                 }
 
+                if textEntry.showsBoxScanner {
+                    Section {
+                        Button {
+                            showingBoxScanner = true
+                        } label: {
+                            Label(Texts_BluetoothPeripheralsView.scanSensorBox, systemImage: "barcode.viewfinder")
+                        }
+                    }
+                }
+
                 if let validationMessage {
                     Section {
                         Text(validationMessage)
@@ -486,6 +497,14 @@ struct BluetoothPeripheralTextEntryView: View {
                     }
                 }
             }
+        }
+        .sheet(isPresented: $showingBoxScanner) {
+            OttaiBoxScannerView(onConfirm: { id in
+                text = id
+                showingBoxScanner = false
+            }, onCancel: {
+                showingBoxScanner = false
+            })
         }
         .scrollContentBackground(.hidden)
         .background(ConstantsUI.listBackGroundColor)

@@ -852,6 +852,37 @@ final class BluetoothPeripheralDetailState: NSObject, ObservableObject {
     func applyScannedApplicatorMAC(_ mac: String) {
         showApplicatorScanner = false
         guard let manager = bluetoothPeripheralManager else { return }
+        // On the add screen the scanned code carries the sensor's Cloud ID, so create the
+        // Ottai sensor card right away: the full command list opens without waiting for
+        // Bluetooth discovery, and Connect later scans and adopts the discovered device.
+        if bluetoothPeripheral == nil, expectedBluetoothPeripheralType == .OttaiType {
+            let canonical = OttaiConstants.canonicalSensorId(mac)
+            guard OttaiConstants.looksLikeMac(canonical) else {
+                pendingAlert = BluetoothPeripheralDetailAlert(
+                    title: Texts_BluetoothPeripheralsView.invalidSensorId,
+                    message: Texts_BluetoothPeripheralsView.invalidSensorIdMsg,
+                    primaryButtonTitle: Texts_Common.Ok,
+                    primaryAction: nil
+                )
+                return
+            }
+            if manager.getBluetoothPeripherals().contains(where: { ($0 as? Ottai)?.ottaiSensorId == canonical }) {
+                pendingAlert = BluetoothPeripheralDetailAlert(
+                    title: Texts_BluetoothPeripheralsView.ottaiSensorAlreadyAdded,
+                    message: Texts_BluetoothPeripheralsView.ottaiSensorAlreadyAddedMsg,
+                    primaryButtonTitle: Texts_Common.Ok,
+                    primaryAction: nil
+                )
+                return
+            }
+            guard let registered = (manager as? BluetoothPeripheralManager)?.registerOttai(sensorId: canonical) else { return }
+            manager.stopScanningForNewDevice()
+            isScanning = false
+            UIApplication.shared.isIdleTimerDisabled = false
+            bluetoothPeripheral = registered
+            refresh()
+            return
+        }
         let ottai: CGMOttaiTransmitter?
         if let temp = manager.tempBlueToothTransmitterWhileScanningForNewBluetoothPeripheral as? CGMOttaiTransmitter {
             ottai = temp
@@ -869,6 +900,19 @@ final class BluetoothPeripheralDetailState: NSObject, ObservableObject {
                 primaryAction: nil
             )
         }
+    }
+
+    /// An Ottai card created from a scanned sensor code knows the sensor MAC (= the Cloud ID)
+    /// but not the CoreBluetooth address yet, so its transmitter connects by scanning. Arm
+    /// the soft advertisement filter so the scan prefers that physical sensor; it disarms
+    /// itself after the timeout when no advertisement carries the MAC.
+    private func armOttaiScannedSensorFilterIfNeeded(for peripheral: BluetoothPeripheral, transmitter: BluetoothTransmitter) {
+        guard let ottai = peripheral as? Ottai,
+              let transmitter = transmitter as? CGMOttaiTransmitter,
+              ottai.blePeripheral.address.isEmpty else { return }
+        let sensorId = ottaiCloudId(for: ottai)
+        guard OttaiConstants.looksLikeMac(sensorId) else { return }
+        transmitter.setApplicatorFilter(mac: sensorId)
     }
 }
 
@@ -1199,6 +1243,7 @@ private extension BluetoothPeripheralDetailState {
                     if bluetoothPeripheral.bluetoothPeripheralType().needsNFCScanToConnect() {
                         handleScanningResult(startScanningResult: bluetoothTransmitter.startScanning())
                     } else {
+                        armOttaiScannedSensorFilterIfNeeded(for: bluetoothPeripheral, transmitter: bluetoothTransmitter)
                         bluetoothTransmitter.connect()
                     }
                 }
@@ -2353,6 +2398,8 @@ struct BluetoothPeripheralTextEntry: Identifiable {
     var dismissAfterSubmit = true
     // Only the generic heartbeat route can pick a nearby device.
     var nearbyDevicePicker: (excludedIDs: Set<UUID>, onPick: (NearbyBluetoothDevices.Device) -> Void)?
+    /// Offer the sensor-box barcode scanner next to the text field (Ottai Cloud ID entry).
+    var showsBoxScanner = false
     let id = UUID()
     let title: String?
     let message: String?
@@ -3434,13 +3481,19 @@ private extension BluetoothPeripheralDetailState {
             ))
         }
         sensorRows += sensorInfoRows + nfcWakeRows
-        sensorRows.append(row(
-            id: "ottai-extend-lifetime",
-            title: OttaiRegistry.hasLifetimeIntent(sensorId) ? "Read lifetime request result" : "Request 30 days total",
-            detail: OttaiRegistry.lifetimeStatus(sensorId) ?? "30 days total from the original start; sensor support is unverified",
-            showsDisclosure: true, isEnabled: commandStatus == 3 && !busy,
-            action: { [weak self] in self?.requestOttaiLifetimeExtension(for: ottai) }
-        ))
+        // When the duration parameter already reads back at the 30-day maximum, asking again
+        // would write the same value; keep the row only while a saved request awaits its read-back.
+        let lifetimeAtMaximum = OttaiRegistry.lifetimeEvidence(sensorId) == .sensorReadback
+            && OttaiRegistry.loadAcceptedMaxActive(sensorId) >= OttaiConstants.extendedLifetimeMs
+        if !lifetimeAtMaximum || OttaiRegistry.hasLifetimeIntent(sensorId) {
+            sensorRows.append(row(
+                id: "ottai-extend-lifetime",
+                title: OttaiRegistry.hasLifetimeIntent(sensorId) ? "Read lifetime request result" : "Request 30 days total",
+                detail: OttaiRegistry.lifetimeStatus(sensorId) ?? "30 days total from the original start; sensor support is unverified",
+                showsDisclosure: true, isEnabled: commandStatus == 3 && !busy,
+                action: { [weak self] in self?.requestOttaiLifetimeExtension(for: ottai) }
+            ))
+        }
         if !sensorId.isEmpty {
             sensorRows.append(row(id: "ottai-change-sensor", title: Texts_BluetoothPeripheralsView.changeSensor,
                 detail: "Use another sensor ID", showsDisclosure: true, isEnabled: !busy,
@@ -3587,6 +3640,9 @@ private extension BluetoothPeripheralDetailState {
         case .connect:
             guard canActivateCurrentPeripheral() else { return }
             bluetoothPeripheralManager?.setConnectionEnabled(true, for: ottai)
+            if let transmitter = bluetoothPeripheralManager?.getBluetoothTransmitter(for: ottai, createANewOneIfNecesssary: true) {
+                armOttaiScannedSensorFilterIfNeeded(for: ottai, transmitter: transmitter)
+            }
             bluetoothPeripheralManager?.connect(to: ottai)
             refresh()
         case .activate: requestOttaiActivation(for: ottai)
@@ -4003,9 +4059,9 @@ private extension BluetoothPeripheralDetailState {
         guard ottaiBusyMessage == nil else { return }
         let oldID = ottaiCloudId(for: ottai)
         let context = ottaiAccountContext
-        presentTextEntryView(BluetoothPeripheralTextEntry(
+        var entry = BluetoothPeripheralTextEntry(
             title: oldID.isEmpty ? "Add sensor" : Texts_BluetoothPeripheralsView.changeSensor,
-            message: "Enter the 12-character sensor ID from the box. You can also paste its QR code text.",
+            message: "Enter the 12-character sensor ID from the box. You can also paste its QR code text or scan the box code.",
             keyboardType: .asciiCapable,
             textInputAutocapitalization: .never,
             text: nil,
@@ -4016,7 +4072,9 @@ private extension BluetoothPeripheralDetailState {
                 guard let self, let ottai, self.ottaiBusyMessage == nil,
                       self.ottaiAccountContext == context,
                       self.ottaiCloudId(for: ottai) == oldID else { return }
-                let newID = OttaiConstants.extractMacFromQr(entered) ?? OttaiConstants.canonicalSensorId(entered)
+                let newID = OttaiConstants.sensorIdFromBox(entered)
+                    ?? OttaiConstants.extractMacFromQr(entered)
+                    ?? OttaiConstants.canonicalSensorId(entered)
                 guard OttaiConstants.looksLikeMac(newID) else {
                     self.showInfo(title: Texts_BluetoothPeripheralsView.invalidSensorId, message: Texts_BluetoothPeripheralsView.invalidSensorIdMsg)
                     return
@@ -4025,7 +4083,9 @@ private extension BluetoothPeripheralDetailState {
             },
             actionIsEnabled: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty },
             inputValidator: nil
-        ))
+        )
+        entry.showsBoxScanner = true
+        presentTextEntryView(entry)
     }
 
     private func changeOttaiSensor(from oldID: String, to newID: String, for ottai: Ottai,

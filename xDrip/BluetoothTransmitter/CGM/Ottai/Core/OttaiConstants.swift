@@ -167,6 +167,18 @@ enum OttaiConstants {
         return best
     }
 
+    /// The sensor Cloud ID from a sensor-box label: the printed 12-hex ID, or the
+    /// GS1 element string on the box. GS1 AI (01) is the product GTIN (14 digits,
+    /// same for the whole batch); AI (21) is the individual sensor serial, the ID.
+    static func sensorIdFromBox(_ value: String) -> String? {
+        let label = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if looksLikeMac(label) { return canonicalSensorId(label) }
+        // AI 01 is the product GTIN. AI 21 identifies the individual sensor.
+        let pattern = #"(?:^|\x1D|(?:^|\]d2|\]Q3)01[0-9]{14})21([A-Fa-f0-9]{12})(?=$|\x1D)|\(21\)([A-Fa-f0-9]{12})(?=$|\(|\x1D)"#
+        guard let range = label.range(of: pattern, options: .regularExpression) else { return nil }
+        return String(label[range].suffix(12)).uppercased()
+    }
+
     // MARK: - Lifetime
 
     /// The sensor lifetime the cloud reports for the tested Chinese M8.
