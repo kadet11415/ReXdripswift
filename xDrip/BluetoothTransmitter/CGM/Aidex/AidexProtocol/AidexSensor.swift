@@ -482,7 +482,12 @@ public final class AidexSensor: NSObject, ObservableObject {
     }
 
     public func startNewSensor() {
-        bleQueue.async { [weak self] in self?.activateSensorNow() }
+        bleQueue.async { [weak self] in
+            guard let self, !self.pendingResetReconnect, !self.pendingUnpairDisconnect,
+                  !self.autoActivationAttempted, self.sensorStartTimeMs == 0, self.isVendorPaired,
+                  self.peripheral?.state == .connected, self.f002 != nil else { return }
+            self.activateSensorNow()
+        }
     }
 
     public func unpairSensor() {
@@ -1250,7 +1255,10 @@ public final class AidexSensor: NSObject, ObservableObject {
             sensorExpired = true
         }
 
-        let sampleTime = resolveTimestamp(now: now, offsetMinutes: offset)
+        guard let sampleTime = resolveTimestamp(now: now, offsetMinutes: offset) else {
+            print("[Aidex-DEBUG] F003 glucose dropped reason=unacceptable-timestamp offsetMin=\(offset)")
+            return
+        }
         lastGlucoseTime = sampleTime
 
         let point = AidexGlucosePoint(
@@ -1464,7 +1472,10 @@ public final class AidexSensor: NSObject, ObservableObject {
         if offsetMinutes > liveOffsetCutoff { liveOffsetCutoff = offsetMinutes }
 
         let now = Date()
-        let sampleTime = resolveTimestamp(now: now, offsetMinutes: offsetMinutes)
+        guard let sampleTime = resolveTimestamp(now: now, offsetMinutes: offsetMinutes) else {
+            print("[Aidex-DEBUG] F002 0x11 broadcast dropped reason=unacceptable-timestamp offsetMin=\(offsetMinutes)")
+            return
+        }
         let point = AidexGlucosePoint(
             timestamp: sampleTime,
             glucoseMgDl: Float(glucoseMgDl),

@@ -548,7 +548,8 @@ extension AidexSensor {
     /// 10. 7 мин warmup          →  первые показания
     /// ```
     func triggerReset() {
-        guard let cmd = commandBuilder.clearStorage(), let f002 else { return }
+        guard !pendingResetReconnect, !pendingUnpairDisconnect, let peripheral, peripheral.state == .connected,
+              let cmd = commandBuilder.clearStorage(), let f002 else { return }
 
         let now = Int64(Date().timeIntervalSince1970 * 1000)
 
@@ -586,7 +587,7 @@ extension AidexSensor {
         // write-with-response (returns "Writing is not permitted" / CBATTError 3).
         // All F002 command writes use .withoutResponse, and CLEAR_STORAGE must
         // follow the same contract.
-        peripheral?.writeValue(cmd, for: f002, type: .withoutResponse)
+        peripheral.writeValue(cmd, for: f002, type: .withoutResponse)
 
         // 12 секунд тишины → disconnect.
         bleQueue.asyncAfter(deadline: .now() + .milliseconds(Int(AidexTimeout.clearStorageQuietWindow))) { [weak self] in
@@ -600,13 +601,14 @@ extension AidexSensor {
     }
 
     func triggerUnpair() {
-        guard let cmd = commandBuilder.deleteBond(), let f002 else { return }
+        guard !pendingResetReconnect, !pendingUnpairDisconnect, let peripheral, peripheral.state == .connected,
+              let cmd = commandBuilder.deleteBond(), let f002 else { return }
         pendingUnpairDisconnect = true
         shouldReconnect = false
         // F002 does NOT support write-with-response — the sensor does not ACK
         // command writes to F002 and returns "Writing is not permitted" for
         // .withResponse. Use .withoutResponse like every other F002 command.
-        peripheral?.writeValue(cmd, for: f002, type: .withoutResponse)
+        peripheral.writeValue(cmd, for: f002, type: .withoutResponse)
         statusMessage = "Unpairing..."
     }
 
@@ -930,25 +932,34 @@ extension AidexSensor {
 
 extension AidexSensor {
 
-    func resolveTimestamp(now: Date, offsetMinutes: Int) -> Date {
-        guard sensorStartTimeMs > 0 else { return now }
-        var candidate = Double(sensorStartTimeMs) / 1000 + Double(offsetMinutes) * 60
+    /// Метка времени кадра. `nil` — показание принимать нельзя (неизвестный
+    /// старт сенсора, отрицательное смещение или метка в будущем > 10 мин);
+    /// вызывающий код такой кадр отбрасывает. Старт/смещение больше не
+    /// подменяются на `now` (порт AidexReadingPolicy.timestamp из AidexKit).
+    func resolveTimestamp(now: Date, offsetMinutes: Int) -> Date? {
+        guard sensorStartTimeMs > 0 else {
+            print("[Aidex-DEBUG] timestamp rejected reason=unknown-start offsetMin=\(offsetMinutes)")
+            return nil
+        }
+        let candidate = Double(sensorStartTimeMs) / 1000 + Double(offsetMinutes) * 60
         let nowInterval = now.timeIntervalSince1970
         if candidate > nowInterval {
             // Фрейм с future-offset (сенсор переактивирован, время на телефоне
             // отстало). Если future > MAX valid offset (30 дней * у16LE-минут) —
-            // сенсор expired, а sample валиднее привязывать к now, чем к
-            // future-мгновению (Kotlin AiDexBleManager.resolveTimestamp, §11).
+            // сенсор expired (Kotlin AiDexBleManager.resolveTimestamp, §11).
             let maxOffsetSeconds = 30.0 * 24 * 60 * 60
-            if candidate - nowInterval > maxOffsetSeconds {
-                if !sensorExpired {
-                    sensorExpired = true
-                    print("[Aidex-DEBUG] F003 sensorExpired: live offset beyond max (30 days) offsetMin=\(offsetMinutes)")
-                }
-                candidate = nowInterval
+            if candidate - nowInterval > maxOffsetSeconds, !sensorExpired {
+                sensorExpired = true
+                print("[Aidex-DEBUG] F003 sensorExpired: live offset beyond max (30 days) offsetMin=\(offsetMinutes)")
             }
         }
-        return Date(timeIntervalSince1970: candidate)
+        guard let timestamp = AidexReadingPolicy.timestamp(
+            startTimeMs: sensorStartTimeMs, offsetMinutes: offsetMinutes, now: now
+        ) else {
+            print("[Aidex-DEBUG] timestamp rejected reason=future-or-invalid offsetMin=\(offsetMinutes) candidate=\(candidate) now=\(nowInterval)")
+            return nil
+        }
+        return timestamp
     }
 
     func scheduleReconnect(status: Int) {

@@ -481,6 +481,7 @@
 		5E654193B5CBF596D6D66001 /* OttaiCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FA1EB69C25CDA25ADA2E74D /* OttaiCrypto.swift */; };
 		605E97A069314C25ED8FC96F /* CGMOttaiTransmitter+Delivery.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF2EB7B46481879A7445F39E /* CGMOttaiTransmitter+Delivery.swift */; };
 		60BD22C119EC4D47A9AA7126 /* AidexParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A94ABA469B64735B3866130 /* AidexParser.swift */; };
+		60BD221A2C00000000000002 /* AidexReadingPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A94AB1A2C00000000000001 /* AidexReadingPolicy.swift */; };
 		61808401EAB8E8F2A3EE7AA3 /* SibionicsGS3SessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD665283CDA0C1A2AD1EBE00 /* SibionicsGS3SessionTests.swift */; };
 		618287B9087F5CD4BAB62085 /* CareLinkTokenStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BBDAD3BFBEF70B1B2A1AFAD /* CareLinkTokenStore.swift */; };
 		626DA740E59BC435E40BE334 /* Libre3Phase6ResponseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3101B0306AEFC2A902F5CC34 /* Libre3Phase6ResponseTests.swift */; };
@@ -1954,6 +1955,7 @@
 		79B5898AC80C4FE08B06D84B /* Aidex+BluetoothPeripheral.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Aidex+BluetoothPeripheral.swift"; sourceTree = "<group>"; };
 		7A8B9C0D1E2F3A4B5C6D7E8F /* OttaiSecretsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OttaiSecretsTests.swift; path = "xDrip Tests/OttaiSecretsTests.swift"; sourceTree = SOURCE_ROOT; };
 		7A94ABA469B64735B3866130 /* AidexParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AidexParser.swift; sourceTree = "<group>"; };
+		7A94AB1A2C00000000000001 /* AidexReadingPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AidexReadingPolicy.swift; sourceTree = "<group>"; };
 		7C0FD9F50417D2E4B3ABA2D6 /* CareLinkFollowManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CareLinkFollowManager.swift; sourceTree = "<group>"; };
 		7D7349BC700B9B66A7346F41 /* Libre3CredentialsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Libre3CredentialsView.swift; path = Libre3CredentialsView.swift; sourceTree = "<group>"; };
 		7E7760013000000100000002 /* SensorExpiryReminderManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensorExpiryReminderManager.swift; sourceTree = "<group>"; };
@@ -3942,6 +3944,7 @@
 				D4E24926972ADA7EC09518AFEAA649 /* AidexProvisioningStore.swift */,
 				31D352FE0DC0B603ADD907CCB19F5B /* CnCloud */,
 				7A94ABA469B64735B3866130 /* AidexParser.swift */,
+				7A94AB1A2C00000000000001 /* AidexReadingPolicy.swift */,
 				1B82F6AD75FE4C9092C0C3B6 /* AidexSensor.swift */,
 				548F9612CBA74717A5D9A088 /* AidexSensorDelegates.swift */,
 				231DE04BC0D448E7B1FDC3FE /* CRC16.swift */,
@@ -6195,6 +6198,7 @@
 				4A5335BF12D81AD517F8C8C0220673 /* AiDexCnProtocol.swift in Sources */,
 				59FA57B75CF90CFCC40EAAEE5E179A /* AiDexCnCloudClient.swift in Sources */,
 				60BD22C119EC4D47A9AA7126 /* AidexParser.swift in Sources */,
+				60BD221A2C00000000000002 /* AidexReadingPolicy.swift in Sources */,
 				9892A447281E46A19A2FC64C /* AidexSensor.swift in Sources */,
 				2DA16C5D3B6B451BAE28D1D5 /* AidexSensorDelegates.swift in Sources */,
 				A9D31F4CB593436892D4C3D8 /* CRC16.swift in Sources */,

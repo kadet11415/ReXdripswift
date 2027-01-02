@@ -52,9 +52,11 @@ enum AidexParser {
         let scale = scalingFactor(for: opcode) ?? 1.0
         let glucoseMgDl = Float(rawGlucose) * scale
 
+        // The protocol limits are mg/dL, after opcode scaling (0xD2 uses 0.5).
+        // The sentinel is still the unscaled 10-bit value 1023.
         let isSentinel = rawGlucose == AidexFrame.sentinelGlucose
-        let isInRange = rawGlucose >= AidexFrame.minValidGlucose
-                     && rawGlucose <= AidexFrame.maxValidGlucose
+        let isInRange = glucoseMgDl >= Float(AidexFrame.minValidGlucose)
+                     && glucoseMgDl <= Float(AidexFrame.maxValidGlucose)
         let isValid = !isSentinel && isInRange
 
         return GlucoseFrame(

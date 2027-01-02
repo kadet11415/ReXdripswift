@@ -69,6 +69,89 @@ final class AidexProtocolTests: XCTestCase {
         XCTAssertFalse(AidexParser.validateFrameCRC(frame))
     }
 
+    /// Порт AidexKit/AidexIntegrationTests: захваченный F003-кадр из
+    /// JugglucoNG (AiDexParserDataFrameTests) с оригинальным CRC — offset 43 мин, 63 mg/dL.
+    func testF003CapturedMinuteOffset() throws {
+        let data = Data([0x01, 0x00, 0x02, 0x00, 0x2B, 0x00, 0x3F, 0x84, 0x4F, 0x03, 0x86, 0x0B, 0x43, 0x02, 0x00, 0x7D, 0xCE])
+        XCTAssertTrue(AidexParser.validateFrameCRC(data))
+        let frame = try XCTUnwrap(AidexParser.parseDataFrame(data))
+        XCTAssertEqual(frame.timeOffsetMinutes, 43)
+        XCTAssertEqual(frame.glucoseMgDl, 63)
+    }
+
+    func testF003LengthsCRCScalingAndSentinel() throws {
+        var payload = Data(repeating: 0, count: 15)
+        payload[0] = 0xD2
+        payload[4] = 2
+        payload[6] = 200
+        let valid = CRC16.append(payload)
+        XCTAssertTrue(AidexParser.validateFrameCRC(valid))
+        let parsed = try XCTUnwrap(AidexParser.parseDataFrame(valid))
+        XCTAssertTrue(parsed.isValid)
+        XCTAssertEqual(parsed.glucoseMgDl, 100)
+        XCTAssertEqual(parsed.timeOffsetMinutes, 2)
+        var corrupt = valid
+        corrupt[6] ^= 1
+        XCTAssertFalse(AidexParser.validateFrameCRC(corrupt))
+        XCTAssertNil(AidexParser.parseDataFrame(Data(valid.prefix(16))))
+        XCTAssertNil(AidexParser.parseDataFrame(valid + Data([0])))
+        payload[6] = 0xFF
+        payload[7] = 0x03
+        XCTAssertFalse(try XCTUnwrap(AidexParser.parseDataFrame(CRC16.append(payload))).isValid)
+    }
+
+    /// Диапазон 20..500 mg/dL проверяется ПОСЛЕ opcode scaling (0xD2 = x0.5),
+    /// sentinel 1023 — по raw 10-bit значению.
+    func testRangeUsesScaledMgDlWhileSentinelUsesRawValue() throws {
+        let cases: [(UInt8, Int, Float, Bool)] = [
+            (0xD2, 40, 20, true), (0xD2, 39, 19.5, false),
+            (0xD2, 600, 300, true), (0xD2, 1000, 500, true),
+            (0xD2, 1001, 500.5, false), (0xD2, 1023, 511.5, false),
+            (0xA1, 20, 20, true), (0xA1, 500, 500, true), (0xA1, 501, 501, false)
+        ]
+        for (opcode, raw, expected, valid) in cases {
+            var payload = Data(repeating: 0, count: 15)
+            payload[0] = opcode
+            payload[6] = UInt8(raw & 0xFF)
+            payload[7] = UInt8(raw >> 8)
+            let frame = try XCTUnwrap(AidexParser.parseDataFrame(CRC16.append(payload)))
+            XCTAssertEqual(frame.glucoseMgDl, expected, "opcode=\(opcode) raw=\(raw)")
+            XCTAssertEqual(frame.isValid, valid, "opcode=\(opcode) raw=\(raw)")
+        }
+    }
+
+    /// Порт AidexKit: гейт прогрева — offset кадра обязателен, sessionAge
+    /// проверяется, только если время старта уже известно.
+    func testWarmupPolicyUsesOffsetAndOptionalSessionAge() {
+        XCTAssertEqual(ConstantsAidex.warmupMinutes, 7)
+        XCTAssertFalse(AidexReadingPolicy.finishedWarmup(offsetMinutes: nil, sessionAge: 3600))
+        XCTAssertFalse(AidexReadingPolicy.finishedWarmup(offsetMinutes: 6, sessionAge: 3600))
+        XCTAssertTrue(AidexReadingPolicy.finishedWarmup(offsetMinutes: 7, sessionAge: 3600))
+        XCTAssertTrue(AidexReadingPolicy.finishedWarmup(offsetMinutes: 7, sessionAge: nil))
+        XCTAssertFalse(AidexReadingPolicy.finishedWarmup(offsetMinutes: 7, sessionAge: 419))
+        XCTAssertTrue(AidexReadingPolicy.finishedWarmup(offsetMinutes: 7, sessionAge: 420))
+    }
+
+    /// Порт AidexKit: неизвестный старт / будущее > 10 мин / отрицательный offset
+    /// дают nil — метка не подменяется на now.
+    func testTimestampPolicyRejectsUnknownStartAndFuture() {
+        let now = Date(timeIntervalSince1970: 1_790_000_000)
+        // старт неизвестен (0) или в будущем — nil
+        XCTAssertNil(AidexReadingPolicy.timestamp(startTimeMs: 0, offsetMinutes: 2, now: now))
+        XCTAssertNil(AidexReadingPolicy.timestamp(startTimeMs: 1_790_000_000_000, offsetMinutes: -1, now: now))
+        // старт через 10 минут от now, смещение 11 мин → будущее 11 мин → nil
+        XCTAssertNil(AidexReadingPolicy.timestamp(startTimeMs: 1_790_000_000_000, offsetMinutes: 11, now: now))
+        // старт 1000 с назад + 2 мин → метка в прошлом
+        XCTAssertEqual(
+            AidexReadingPolicy.timestamp(startTimeMs: 1_789_999_000_000, offsetMinutes: 2, now: now),
+            Date(timeIntervalSince1970: 1_789_999_120)
+        )
+        // будущее 5 мин допускается, 601 с — нет
+        XCTAssertTrue(AidexReadingPolicy.accepts(timestamp: now.addingTimeInterval(300), now: now))
+        XCTAssertFalse(AidexReadingPolicy.accepts(timestamp: now.addingTimeInterval(601), now: now))
+        XCTAssertFalse(AidexReadingPolicy.accepts(timestamp: Date(timeIntervalSince1970: 0), now: now))
+    }
+
     private func isDataFrame(_ type: AidexParser.FrameType) -> Bool {
         if case .data = type { return true }
         return false

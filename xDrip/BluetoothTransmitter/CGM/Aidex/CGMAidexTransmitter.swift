@@ -597,10 +597,23 @@ extension CGMAidexTransmitter: AidexDriverDelegate {
             pendingCalibrationMgDl = nil
         }
 
-        // Guard against timestamps more than 10 minutes in the future
+        // Warmup gate: во время прогрева сенсор отдаёт сырые/нестабильные
+        // значения — не пускаем их в BgReading, тренд и алерты.
+        // sessionAge неизвестен (сенсор ещё не сообщил время старта) — решает offset кадра.
+        let warmupAge: TimeInterval? = sensorAge > 0 ? sensorAge : nil
+        guard AidexReadingPolicy.finishedWarmup(offsetMinutes: glucose.timeOffsetMinutes, sessionAge: warmupAge) else {
+            trace("CGMAidex: glucose dropped — sensor warming up (offsetMinutes=%{public}@, warmup=%.0f min)", log: log, category: ConstantsLog.categoryAidex, type: .info, glucose.timeOffsetMinutes.map { String($0) } ?? "nil", ConstantsAidex.warmupMinutes)
+            return
+        }
+
+        // Метка времени не принимается (будущее > 10 мин / мусор) — показание
+        // отбрасываем, а не подменяем на now (порт AidexReadingPolicy.accepts).
         let now = Date()
-        let futureCutoff = now.addingTimeInterval(10 * 60)
-        let safeTimestamp = glucose.timestamp <= futureCutoff ? glucose.timestamp : now
+        guard AidexReadingPolicy.accepts(timestamp: glucose.timestamp, now: now) else {
+            trace("CGMAidex: glucose dropped — unacceptable timestamp=%{public}.3f", log: log, category: ConstantsLog.categoryAidex, type: .info, glucose.timestamp.timeIntervalSince1970)
+            return
+        }
+        let safeTimestamp = glucose.timestamp
 
         let glucoseData = GlucoseData(timeStamp: safeTimestamp, glucoseLevelRaw: Double(glucose.glucoseMgDl))
         var data = [glucoseData]
